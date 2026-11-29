@@ -329,7 +329,8 @@ fieldset.prep legend{padding:0 4px}
       </div>
       <p class="small muted">Deze oefenbestanden zijn verzonnen. Ze lijken niet op de bestanden van een echte leverancier.</p>
       <p class="small">Of open je eigen exportbestanden van deze computer (meerdere tegelijk kan). Ze worden in deze browser gelezen, niet geüpload.</p>
-      <div class="row"><label class="btn" for="ownFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="ownFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"></div>
+      <div class="row"><label class="btn" for="ownFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="ownFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"><span id="dirBox" class="row" style="gap:8px"></span></div>
+      <p class="small" id="dirMsg" role="status"></p>
       <div id="srcOverview"></div>
     </div>
 
@@ -1829,7 +1830,7 @@ async function vaultRestore(obj){
   return Object.keys(r).length;
 }
 async function saveFile(name,text,type){
-  try{const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(d){await d.save({filename:name,data:new Blob([text],{type})});return'ok'}}catch(e){if(e&&e.code==='declined')return'declined';if(e&&e.code&&!/unavailable|not_granted|capability/.test(e.code))return'fout'}
+  try{const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(d){try{await d.save({filename:name,data:new Blob([text],{type})})}catch(e){if(e&&e.code==='rejected_extension'){await d.save({filename:name+'.txt',data:new Blob([text],{type:'text/plain'})});return'ok-txt'}throw e}return'ok'}}catch(e){if(e&&e.code==='declined')return'declined';if(e&&e.code&&!/unavailable|not_granted|capability/.test(e.code))return'fout'}
   try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return'ok'}catch(_){return'fout'}
 }
 async function vaultExport(){
@@ -1901,6 +1902,67 @@ async function repExport(kind){
   const r=await saveFile(name,kind==='csv'?'﻿'+signalsCsv():reportHtml(pk),kind==='csv'?'text/csv':'text/html');
   m.textContent=r==='ok'?(kind==='csv'?'CSV aangeboden. Opent in Excel; medewerkers en patiënten staan erin als code.':'Rapport aangeboden. Open het in de browser en kies Afdrukken om er een PDF van te maken. Word kan het ook openen.'):r==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet in deze weergave. Gebruik Kopieer rapport.';
   if(r==='ok')log(kind==='csv'?'Signalen gedownload':'Rapport gedownload',kind==='csv'?'CSV met codes':($('#repPeriod').selectedOptions[0]||{}).textContent||pk);
+}
+
+
+/* ---------- Databaseroute variant A: views met een geplande export naar een map, en die map koppelen ---------- */
+const DBF={inzagelog:'<auditlog_tabel>',zorgcontacten:'<contacten_tabel>',medewerkers:'<medewerkers_tabel>',rechten:'<rechten_tabel>'};
+function sqlTemplate(){
+  const typ=(id,k)=>k==='tijdstip'?'dt':['begin','einde','uit_dienst'].includes(k)?'d':k==='patient'?'p':'';
+  const col=(id,v)=>{const src='b.<'+v.k+'>',t=typ(id,v.k);const e=t==='dt'?'CONVERT(varchar(19), '+src+', 126)':t==='d'?'CONVERT(varchar(10), '+src+', 23)':t==='p'?"CONVERT(varchar(64), HASHBYTES('SHA2_256', CONCAT(z.zout, '|', "+src+")), 2)":src;
+    return{t:'  '+e+' AS ['+v.k+']',c:v.eis==='moet'?'':'   -- '+v.eis+'; weglaten als jullie het niet hebben'}};
+  const where={inzagelog:"WHERE b.<tijdstip> >= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 1, 0)\n  AND b.<tijdstip> <  DATEADD(month, DATEDIFF(month, 0, GETDATE()), 0);   -- vorige kalendermaand",
+    zorgcontacten:"WHERE b.<begin> >= DATEADD(day, -90, DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 1, 0))   -- contacten vanaf 90 dagen voor de maand\n   OR b.<einde> IS NULL;                                                         -- plus lopende opnames",medewerkers:';',rechten:';'};
+  return'-- AccessGuard, databaseroute variant A: vier views voor de maandelijkse export\n-- SQL Server (T-SQL). Dit is een SJABLOON: vervang alles tussen < > door de tabel- en kolomnamen van jullie systeem.\n'+
+  '-- De tabelnamen van het EPD zijn vaak niet openbaar. Laat applicatiebeheer of de leverancier ze invullen, en vraag de leverancier\n-- of rechtstreeks lezen in de database mag. Anders: gebruik de rapportagedatabase of een replica.\n\n'+
+  '-- 1. Eigen schema en een geheime tekst (zout) voor de patiëntcodes. Dezelfde tekst in alle views, dan koppelen de codes.\nCREATE SCHEMA klinq;\nGO\nCREATE TABLE klinq.zout (zout varchar(64) NOT NULL);\nINSERT INTO klinq.zout VALUES (CONVERT(varchar(64), CRYPT_GEN_RANDOM(32), 2));\nGO\n\n'+
+  SPEC.bestanden.filter(f=>DBF[f.id]).map(f=>'-- 2. '+f.titel+' ('+f.nodig+')\nCREATE VIEW klinq.'+f.id+' AS\nSELECT\n'+f.velden.map((v,i,A)=>{const c=col(f.id,v);return c.t+(i<A.length-1?',':'')+c.c}).join('\n')+'\nFROM '+DBF[f.id]+' b'+(f.velden.some(v=>typ(f.id,v.k)==='p')?'\nCROSS JOIN klinq.zout z':'')+'\n'+where[f.id]+'\nGO\n').join('\n')+
+  '\n-- 3. Een account dat alleen deze views mag lezen\nCREATE USER [<DOMEIN\\svc-accessguard>] FOR LOGIN [<DOMEIN\\svc-accessguard>];\nGRANT SELECT ON SCHEMA::klinq TO [<DOMEIN\\svc-accessguard>];\nDENY SELECT ON klinq.zout TO [<DOMEIN\\svc-accessguard>];   -- de views lezen het zout wel, het account zelf niet\nGO\n'+
+  '-- Let op: dit account ziet gegevens over patiëntinzage. Leg vast wie het beheert, en laat ook dit account loggen (NEN 7513).\n';
+}
+function psTemplate(){
+  return'# AccessGuard, databaseroute variant A: maandelijkse export van de vier views naar een map\n# Draai als geplande taak (bijvoorbeeld op de tweede dag van de maand) onder het account svc-accessguard.\n# Vereist de PowerShell-module SqlServer (Install-Module SqlServer).\n\n'+
+  "$Server   = '<sqlserver\\instantie>'\n$Database = '<database>'\n$Doel     = '\\\\<server>\\<share>\\accessguard'   # alleen leesbaar voor de mensen die de controle doen\n\n"+
+  "$Maand = (Get-Date).AddMonths(-1).ToString('yyyy-MM')\n$Map   = Join-Path $Doel $Maand\nNew-Item -ItemType Directory -Force -Path $Map | Out-Null\n\n"+
+  "foreach ($v in 'inzagelog','zorgcontacten','medewerkers','rechten') {\n  Invoke-Sqlcmd -ServerInstance $Server -Database $Database -Query \"SELECT * FROM klinq.$v\" -MaxCharLength 4000 -QueryTimeout 0 |\n    Select-Object * -ExcludeProperty ItemArray, Table, RowError, RowState, HasErrors |\n    Export-Csv -Path (Join-Path $Map \"$v.csv\") -Delimiter ';' -NoTypeInformation -Encoding UTF8\n}\n\n"+
+  "# Bewaar exports niet langer dan nodig. Bijvoorbeeld: mappen ouder dan drie maanden verwijderen.\nGet-ChildItem $Doel -Directory | Where-Object { $_.Name -match '^\\d{4}-\\d{2}$' -and $_.Name -lt (Get-Date).AddMonths(-3).ToString('yyyy-MM') } | Remove-Item -Recurse -Force\n";
+}
+function dbRouteHtml(){
+  return'<details class="howto"><summary>Databaseroute: views en een maandelijkse export</summary>'+
+    '<p class="small">IT maakt vier views volgens dit formaat en een geplande taak die ze elke maand als CSV in een netwerkmap zet. AccessGuard leest die map. Er draait geen software van Klinq in jullie omgeving, en patiëntnummers worden al in de view vervangen door codes.</p>'+
+    '<ol class="limits small"><li>Views en leesaccount: <button class="linkbtn" type="button" data-dbt="sql">download SQL-sjabloon</button> · <button class="linkbtn" type="button" data-dbt="sqlc">kopieer</button></li>'+
+    '<li>Maandelijkse export: <button class="linkbtn" type="button" data-dbt="ps">download PowerShell-sjabloon</button> · <button class="linkbtn" type="button" data-dbt="psc">kopieer</button></li>'+
+    '<li>In AccessGuard, bij Bron koppelen: kies de exportmap. De nieuwste maandmap wordt vanzelf gekozen.</li></ol>'+
+    '<p class="small muted">Sjablonen voor SQL Server. Werkt jullie systeem met Oracle of een andere database, dan geldt dezelfde opzet met andere functies (bijvoorbeeld STANDARD_HASH in Oracle). Eerst checken bij de leverancier of rechtstreeks lezen mag. Draaien meerdere instellingen op één database, filter de views dan op jullie eigen instelling.</p><p class="small" id="dbtMsg" role="status"></p></details>';
+}
+/* Map koppelen. Overal: een map kiezen (eenmalig). In Chrome en Edge buiten Claude: de map onthouden voor volgende maand. */
+const DATA_EXT=/\.(csv|txt|tsv|xlsx|xlsm|json|ndjson|jsonl)$/i;
+function pickNewest(list){// list: [{path:'map/2026-11/inzagelog.csv',file}]
+  const files=list.filter(x=>DATA_EXT.test(x.path)&&!/(^|\/)\./.test(x.path));if(!files.length)return{map:'',files:[]};
+  const dirOf=p=>p.split('/').slice(0,-1).join('/'),groups={};files.forEach(x=>{(groups[dirOf(x.path)]=groups[dirOf(x.path)]||[]).push(x.file)});
+  const keys=Object.keys(groups).sort((a,b)=>{const ma=(a.match(/(\d{4})[-_]?(\d{2})(?!.*\d{4})/)||[])[0]||'',mb=(b.match(/(\d{4})[-_]?(\d{2})(?!.*\d{4})/)||[])[0]||'';if(ma!==mb)return mb.localeCompare(ma);return Math.max(...groups[b].map(f=>f.lastModified||0))-Math.max(...groups[a].map(f=>f.lastModified||0))});
+  return{map:keys[0],files:groups[keys[0]]};
+}
+async function loadFromList(list,label){const r=pickNewest(list);const m=$('#dirMsg');
+  if(!r.files.length){m.textContent='In deze map staan geen bestanden die AccessGuard kan lezen (CSV, Excel of JSON).';return}
+  m.textContent='Gekozen: '+(r.map||'hoofdmap')+' · '+r.files.map(f=>f.name+' ('+(f.size>=1048576?(f.size/1048576).toLocaleString('nl-NL',{maximumFractionDigits:1})+' MB':Math.ceil(f.size/1024)+' kB')+')').join(', ');
+  trailOpen(r.files,'bron');await chooseSource(null,label+(r.map?' · '+r.map.split('/').pop():''),asFiles(r.files));
+}
+function idb(){return new Promise((res,rej)=>{try{const q=indexedDB.open('accessguard',1);q.onupgradeneeded=()=>q.result.createObjectStore('mappen');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
+async function idbGet(k){try{const d=await idb();return await new Promise(r=>{const t=d.transaction('mappen').objectStore('mappen').get(k);t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null)})}catch(_){return null}}
+async function idbSet(k,v){try{const d=await idb();await new Promise(r=>{const t=d.transaction('mappen','readwrite');t.objectStore('mappen').put(v,k);t.oncomplete=r;t.onerror=r})}catch(_){}}
+async function walkDir(h,pre,depth,out){for await(const [n,e] of h.entries()){if(e.kind==='file'){if(DATA_EXT.test(n))out.push({path:pre+n,file:await e.getFile()})}else if(depth<2)await walkDir(e,pre+n+'/',depth+1,out)}return out}
+async function dirLink(again){const m=$('#dirMsg');
+  try{let h=again?await idbGet('export'):null;
+    if(h){const p=await h.requestPermission({mode:'read'});if(p!=='granted'){m.textContent='Geen toestemming om de map te lezen.';return}}
+    else{h=await window.showDirectoryPicker({id:'accessguard-export',mode:'read'});await idbSet('export',h)}
+    log('Exportmap gekoppeld',h.name+' · alleen lezen, op deze computer');renderDirBox();await loadFromList(await walkDir(h,h.name+'/',0,[]),'Map '+h.name)}
+  catch(e){if(e&&e.name==='AbortError')return;m.textContent='Map onthouden lukt hier niet ('+(e&&e.name||'onbekend')+'). Gebruik "Map kiezen"; dat werkt overal, maar vraagt elke keer opnieuw.'}}
+async function renderDirBox(){const b=document.getElementById('dirBox');if(!b)return;const fsa=typeof window.showDirectoryPicker==='function';let h=null;if(fsa)h=await idbGet('export');
+  b.innerHTML='<label class="btn" for="ownDir" style="cursor:pointer">Map kiezen</label><input type="file" id="ownDir" webkitdirectory multiple style="position:absolute;left:-9999px">'+
+    (fsa?'<button class="btn" type="button" id="btnDirLink">Exportmap koppelen en onthouden</button>':'')+(h?'<button class="btn primary" type="button" id="btnDirAgain">Nieuwste uit map "'+esc(h.name)+'" inlezen</button>':'');
+  const i=document.getElementById('ownDir');i.addEventListener('change',async e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;const root=(fl[0].webkitRelativePath||'').split('/')[0]||'map';await loadFromList(fl.map(f=>({path:f.webkitRelativePath||f.name,file:f})),'Map '+root)});
+  const l=document.getElementById('btnDirLink');if(l)l.addEventListener('click',()=>dirLink(false));const a=document.getElementById('btnDirAgain');if(a)a.addEventListener('click',()=>dirLink(true));
 }
 
 /* ---------- Kluis ---------- */
@@ -2833,6 +2895,11 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('click',e=>{const a=e.target.closest('[data-uitz-add]');if(a){uitzAdd(a.dataset.uitzAdd);return}const d=e.target.closest('[data-uitz-del]');if(d)uitzDel(d.dataset.uitzDel)});
 $('#btnVaultSave').addEventListener('click',vaultExport);
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dbt]');if(!b)return;const a=b.dataset.dbt,m=document.getElementById('dbtMsg');
+  if(a==='sqlc'||a==='psc'){try{await navigator.clipboard.writeText(a==='sqlc'?sqlTemplate():psTemplate());m.textContent='Gekopieerd.'}catch(_){m.textContent='Kopiëren lukte niet; gebruik downloaden.'}return}
+  const r=await saveFile(a==='sql'?'accessguard-views.sql':'accessguard-export.ps1',a==='sql'?sqlTemplate():psTemplate(),'text/plain');
+  m.textContent=r==='ok'?'Sjabloon aangeboden om op te slaan.':r==='ok-txt'?'Sjabloon aangeboden als .txt (in deze weergave mag geen .sql of .ps1). Hernoem het bestand na opslaan.':r==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet; gebruik kopiëren.';
+  if(/^ok/.test(r))log('Sjabloon databaseroute gedownload',a==='sql'?'SQL-views':'PowerShell-export')});
 document.addEventListener('click',async e=>{
   if(e.target.closest('#btnHerstelMaak'))return herstelMaak();
   if(e.target.closest('#btnHerstelOk')){herstelShow=null;renderHerstel();$('#herstelMsg').textContent=db?'Herstelcode bewaard in de kluis (ingepakt, niet leesbaar).':'Sla de kluis nu op als bestand, anders gaat de herstelcode verloren.';return}
@@ -2984,6 +3051,7 @@ function specHtml(){
     '<div class="tablebox"><table class="spectable"><thead><tr><th>Bestand</th><th>Veld</th><th>Nodig</th><th>Standaard</th></tr></thead><tbody>'+
     SPEC.bestanden.flatMap(f=>f.velden.map((v,i)=>'<tr><td>'+(i?'':'<b>'+esc(f.titel)+'</b><br><span class="small muted">'+esc(f.std)+'</span>')+'</td><td class="mono">'+v.k+'</td><td>'+v.eis+'</td><td class="mono small">'+esc(v.it)+'</td></tr>')).join('')+'</tbody></table></div>'+
     '<h4>Waardenlijst actie (als ConceptMap)</h4><div class="tablebox"><table><thead><tr><th>Code</th><th>AuditEvent</th><th>Synoniemen</th></tr></thead><tbody>'+SPEC.acties.map(a=>'<tr><td class="mono">'+a.code+'</td><td class="mono small">'+esc(a.fhir)+'</td><td class="small muted">'+esc(a.syn.join(', '))+'</td></tr>').join('')+'</tbody></table></div>'+
+    dbRouteHtml()+
     '<h4>Niveaus van aanleveren</h4><ul class="limits small"><li><b>Niveau 1, nu:</b> CSV-, Excel- of JSON-bestanden zoals hierboven. Afwijkende bestanden worden vertaald via een vastgelegde koppeling (kolomtoewijzing plus ConceptMap), die de organisatie goedkeurt.</li><li><b>Niveau 2, nu te gebruiken:</b> FHIR NDJSON (Bulk Data) of een FHIR Bundle in JSON, met AuditEvent (STU3, R4, BALP) en Encounter. Andere resources worden plat gelezen; een eigen vertaling voor EpisodeOfCare volgt.</li><li><b>Niveau 3, gepland:</b> live koppeling via FHIR (IHE BALP) en SCIM voor medewerkers en groepen.</li></ul>'+
     '<h4>Uitgangspunten</h4><ul class="limits small"><li>Velden sluiten aan op NEN 7513 (EventDateTime, UserID, RoleIDCode, ParticipantObjectID, EventActionCode, EventOutcomeIndicator) en op de Nictiz-handreiking voor de toegangslog (resultaat, noodknop, behandelrelatie).</li><li>Streng in de kern: wat "moet" en de waardenlijst liggen vast en zijn versiebeheerd (specificatie '+SPEC.versie+').</li><li>Ruim aan de randen: andere kolomnamen, codes en datumnotaties worden vertaald en zichtbaar gemeld.</li><li>Dataminimalisatie: alleen de velden die een controle nodig heeft. Pseudonimiseren bij de bron (bijvoorbeeld HMAC-SHA-256) wordt ondersteund.</li><li>Buiten scope: bewaren van de logging (5 jaar) en Wabvpz-verzoeken. Die blijven bij het bronsysteem.</li><li>Voor de controle "rechten passen bij functie" is een norm nodig (welke groep hoort bij welke functie). Zonder norm wordt die controle overgeslagen.</li></ul>';
 }
@@ -3102,7 +3170,7 @@ async function pocRedry(){pocDry=await call('dry',{recept:pocRecept});org.poc.kw
 /* ---------- Navigatie en events ---------- */
 const VIEWS=['meldingen','poc','signalen','assistent','rapport','inrichting','bronnen','controles','team','abonnement','sleutel','veiligheid'];
 function show(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'signalen';
-  if(v==='team')renderTeam();if(v==='abonnement')renderBilling();if(v==='inrichting')renderSetup();if(v==='poc')renderPoc();if(v==='meldingen')renderMeldingen();
+  if(v==='team')renderTeam();if(v==='abonnement')renderBilling();if(v==='inrichting')renderSetup();if(v==='poc')renderPoc();if(v==='meldingen')renderMeldingen();if(v==='assistent')renderDirBox();
   currentView=v;VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);if(v==='veiligheid'){runSelfChecks();renderLog()}
   document.querySelectorAll('nav.steps button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'))}
 window.addEventListener('hashchange',show);
