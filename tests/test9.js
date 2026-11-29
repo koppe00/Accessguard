@@ -1,0 +1,24 @@
+const H=require('./harness');const {sleep}=H;
+const obs=(stap,ok,wat)=>console.log((ok===true?'PASS':ok===false?'FAIL':'NOTE')+' | '+stap+' | '+wat);
+(async()=>{
+const dom=H.setup(),w=dom.window,d=w.document,$=s=>d.querySelector(s),$$=s=>[...d.querySelectorAll(s)];
+const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+const submit=f=>f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+const waitFor=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){try{if(f())return true}catch(_){}await sleep(50)}return false};
+const txt=s=>($(s)||{}).textContent||'';const pa=n=>click($('#pocBox [data-pact="'+n+'"]'));
+const go=v=>{w.location.hash=v;w.dispatchEvent(new w.HashChangeEvent('hashchange'))};
+await sleep(300);click($('[data-act="demo"]'));await waitFor(()=>!$('#app').hidden&&$$('#sigBody tr.sig').length>0,15000);
+go('poc');await sleep(50);
+obs('Soorten gegevens',/vier soorten gegevens nodig\. Het formaat maakt weinig uit/.test(txt('#pocBox'))&&/Waar haal je het\?/.test(txt('#pocBox'))&&/auditlog/.test(txt('#pocBox')),'');
+click($('#pocBox [data-pact="fbcopy"]'));await sleep(20);const m=H.clip[H.clip.length-1]||'';obs('Mail functioneel beheer',/Het formaat maakt weinig uit/.test(m)&&/Waar: De auditlog/.test(m),m.split('\n').slice(4,7).join(' / '));
+click($('[data-layer="fb"]'));await sleep(10);obs('Standaard niet verplicht',/Het is niet verplicht/.test(txt('#pocBox')),'');click($('[data-layer="jij"]'));await sleep(10);
+pa('oefenhix');await waitFor(()=>$('#pocBox [data-pact="koppel"]'),20000);
+obs('Eigen opbouw herkend',!!$('#pocBox [data-pact="koppel"]'),txt('#pocBox .card:first-child .checks li:first-child').replace(/\s+/g,' '));
+pa('koppel');await waitFor(()=>$('#approveForm'),25000);
+obs('Naar koppelen met banner',w.eval('currentView')==='assistent'&&!$('#pocBack').hidden,txt('#feed').replace(/\s+/g,' ').slice(0,200));
+$('#approveBy').value='Petra Beheer';submit($('#approveForm'));
+await waitFor(()=>w.eval('currentView')==='poc'&&/Gekoppeld/.test(txt('#pocBox')),25000);
+obs('Terug in proef',w.eval('currentView')==='poc'&&/Gekoppeld/.test(txt('#pocBox'))&&$('#pocBack').hidden,($$('#pocBox h4').map(h=>h.textContent).join('|')));
+const C=$$('#pocBox .card:first-child .checks li').map(l=>l.textContent.replace(/\s+/g,' '));obs('Criterium',/^goedGegevens compleet en gekoppeldVia koppeling/.test(C[0]),C.slice(0,4).join(' | '));
+obs('Bron actief',w.eval('activeSource').type==='recept',w.eval('activeSource').naam+' · '+w.eval('signals').length+' signalen');
+process.exit(0)})().catch(e=>{console.log('HARNESS FOUT',e);process.exit(1)});

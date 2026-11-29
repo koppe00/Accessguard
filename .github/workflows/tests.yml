@@ -1,0 +1,25 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Vingerafdruk van de app klopt met versies.json
+        run: python3 tools/release.py --check
+      - name: Afhankelijkheden voor de tests
+        working-directory: tests
+        run: npm ci
+      - name: Alle tests
+        run: node tests/run.js

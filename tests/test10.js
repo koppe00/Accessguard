@@ -1,0 +1,22 @@
+const H=require('./harness');const {sleep}=H;const fs=require('fs');
+const obs=(stap,ok,wat)=>console.log((ok===true?'PASS':ok===false?'FAIL':'NOTE')+' | '+stap+' | '+wat);
+const src=fs.readFileSync(require('path').join(__dirname,'..','app','index.html'),'utf8');const ra=src.match(/const RECEPT_A=(\{[\s\S]*?\});\n/)[1];const RA=new Function('return '+ra)();
+(async()=>{
+const dom=H.setup(),w=dom.window,d=w.document,$=s=>d.querySelector(s),$$=s=>[...d.querySelectorAll(s)];
+const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+const submit=f=>f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+const waitFor=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){try{if(f())return true}catch(_){}await sleep(50)}return false};
+const txt=s=>($(s)||{}).textContent||'';
+const go=v=>{w.location.hash=v;w.dispatchEvent(new w.HashChangeEvent('hashchange'))};
+let prompt='';
+H.setScripted(async(p,opts)=>{prompt=typeof p==='string'?p:JSON.stringify(p);const dr=opts.tools.find(x=>x.name==='dry_run');await dr.execute({recept:RA});const t=opts.tools.find(x=>x.name==='submit_recipe');await t.execute({recept:RA,toelichting:'Gekoppeld op kolomnaam.'});return{text:'Ik heb de inzagelog, personeelslijst en relaties gekoppeld.'}});
+await sleep(300);click($('[data-act="demo"]'));await waitFor(()=>!$('#app').hidden&&$$('#sigBody tr.sig').length>0,15000);
+go('assistent');await sleep(50);click($('.scnbtn[data-scn="A"]'));await waitFor(()=>!$('#btnAgent').disabled&&!$('#btnAgent').hidden,15000);
+click($('#btnAgent'));await waitFor(()=>$('#approveForm'),30000);
+obs('Assistent gestart',!!$('#approveForm'),txt('#feed').replace(/\s+/g,' ').slice(0,220));
+obs('Prompt kent nieuwe velden',/geweigerd_waarden/.test(prompt)&&/lopend_soorten/.test(prompt)&&/"rechten"/.test(prompt),'');
+obs('Geen patiëntdata in prompt',!/P·|1004211/.test(prompt),prompt.length+' tekens');
+$('#approveBy').value='Petra Beheer';submit($('#approveForm'));
+await waitFor(()=>w.eval("activeSource.type==='recept'"),25000);
+obs('AI-koppeling in gebruik',w.eval("activeSource.type==='recept'"),w.eval('activeSource.naam'));
+process.exit(0)})().catch(e=>{console.log('HARNESS FOUT',e);process.exit(1)});

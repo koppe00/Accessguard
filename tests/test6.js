@@ -1,0 +1,20 @@
+const H=require('./harness');const {sleep}=H;
+const obs=(stap,ok,wat)=>console.log((ok?'PASS':'FAIL')+' | '+stap+' | '+wat);
+(async()=>{
+const dom=H.setup(),w=dom.window,d=w.document,$=s=>d.querySelector(s);
+const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));
+const txt=s=>($(s)||{}).textContent||'';
+await sleep(300);
+let n=0;const orig=w.eval('routeLogin');w.eval('window.__n=0');
+click($('[data-act="sso"][data-p="entra"]'));await sleep(20);
+click($('[data-form="sso"] button[type="submit"]'));await sleep(20);
+obs('Klik op Doorgaan, leeg',/geldig werk-e-mailadres/.test(txt('#gateBody .err')),txt('#gateBody .err'));
+$('#gEmail').value='e.koppel@zorgnoord.nl';$('#gName').value='Eric Koppel';
+click($('[data-form="sso"] button[type="submit"]'));await sleep(50);
+obs('Klik op Doorgaan',/Stap 1 van 6/.test(txt('#gateBody')),txt('.obmain h2'));
+click($('[data-act="logout"]'));await sleep(50);
+click($('[data-act="mail"]'));await sleep(20);$('#gEmail').value='a@b.nl';
+$('#gEmail').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await sleep(20);
+obs('Enter in e-mailveld',/code is \d{6}/.test(txt('#gateBody')),(txt('#gateBody').match(/code is \d{6}/)||['geen code'])[0]);
+obs('Console',H.errors.length===0,H.errors.slice(0,3).join(' || ')||'geen fouten');
+process.exit(0)})().catch(e=>{console.log('FOUT',e.stack);process.exit(1)});

@@ -91,7 +91,7 @@ fq, fqld = faq([
  ("Welke systemen worden ondersteund?", "AccessGuard werkt met exportbestanden uit het EPD of ECD en het personeelssysteem. Bestanden volgens onze <a href=\"aanleveren/\">aanleverspecificatie</a> werken direct. Wijken de kolommen af, dan maakt de assistent een koppeling. Die ziet alleen de opbouw van de bestanden, geen namen of nummers."),
  ("Beslist AccessGuard of een medewerker iets fout deed?", "Nee. AccessGuard maakt signalen. Een mens beoordeelt elk signaal en legt het oordeel vast, met een toelichting. Dat past bij de AVG (artikel 22)."),
  ("Wat kost het?", "€ 99 per maand per organisatie, exclusief btw, ongeacht het aantal gebruikers. De eerste 30 dagen zijn gratis."),
- ("Is AccessGuard al gecertificeerd?", "Nog niet. AccessGuard is in de pilotfase. Een externe pentest en ondertekende versies staan gepland. Op de pagina <a href=\"veiligheid/\">Veiligheid</a> zie je per onderdeel wat er al is en wat er nog komt."),
+ ("Is AccessGuard al gecertificeerd?", "Nog niet. AccessGuard is in de pilotfase. Een externe pentest en ondertekenen met een certificaat staan gepland. Elke versie heeft al een openbare vingerafdruk. Op de pagina <a href=\"veiligheid/\">Veiligheid</a> zie je per onderdeel wat er al is en wat er nog komt."),
 ])
 page("", "Klinq · Toezicht op dossierinzage voor de zorg met AccessGuard",
  "AccessGuard controleert alle dossierinzages volgens NEN 7513, niet een steekproef. Gegevens blijven bij jullie. € 99 per maand, 30 dagen gratis proberen.",
@@ -208,9 +208,14 @@ TR = [("Slotbout (Content Security Policy)","ok","De applicatie verbiedt de brow
  ("Aanleverspecificatie","ok","Openbaar, gebaseerd op FHIR AuditEvent (IHE BALP) en SCIM."),
  ("Logboek van de tool","ok","Elke handeling wordt vastgelegd en op slot bewaard."),
  ("Externe pentest","soon","Gepland, door een onafhankelijke partij."),
- ("Ondertekende versies","soon","Met vingerafdruk per versie, zodat je kunt controleren wat er draait."),
+ ("Vingerafdruk per versie","ok","SHA-256 van elke versie, hieronder en in versies.json op GitHub. Zo controleer je wat er draait."),
+ ("Automatische tests","ok","Bij elke wijziging draait de volledige testset op GitHub, ook op lekken en beveiliging."),
+ ("Ondertekenen met certificaat","soon","Versies ondertekenen met een certificaat van een erkende uitgever."),
+ ("Herstelcode voor de kluis","ok","Wachtwoordzin kwijt? Met de herstelcode kan de organisatie de kluis openen. Klinq kan dat niet."),
  ("Juridische toets verwerkersrol","soon","Onderbouwing waarom Klinq geen verwerker van patiëntgegevens is."),
  ("Certificering (ISO 27001 / NEN 7510)","soon","Nog niet. Komt na de pilotfase.")]
+VERS = json.load(open(os.path.join(OUT, "versies.json"), encoding="utf-8")) if os.path.exists(os.path.join(OUT, "versies.json")) else {"actueel": None, "eerder": []}
+VERS_ROWS = "".join(f'<tr><td><b>{E(v["versie"])}</b>{" (actueel)" if i == 0 else ""}</td><td>{E(v["datum"])}</td><td><code style="word-break:break-all">{E(v["sha256"])}</code></td></tr>' for i, v in enumerate(([VERS["actueel"]] if VERS["actueel"] else []) + VERS["eerder"][:4]))
 trs = "".join(f'<tr><td><b>{E(a)}</b></td><td>{"<span class=\"tag\">aanwezig</span>" if s=="ok" else "<span class=\"tag soon\">gepland</span>"}</td><td>{E(c)}</td></tr>' for a,s,c in TR)
 page("veiligheid/", "Veiligheid en privacy van AccessGuard · Klinq",
  "Hoe AccessGuard dossierinzage controleert zonder dat patiëntgegevens de organisatie verlaten: lokale verwerking, versleuteling, offline-test en een eerlijk overzicht van wat er nog komt.",
@@ -232,6 +237,11 @@ page("veiligheid/", "Veiligheid en privacy van AccessGuard · Klinq",
 <div class="sec-head"><span class="eyebrow">Voor CISO en FG</span><h2>Wat er is, en wat er nog komt</h2><p class="lead">AccessGuard is in de pilotfase. We laten eerlijk zien wat al aanwezig is en wat gepland staat.</p></div>
 <div class="tbl"><table><thead><tr><th>Onderdeel</th><th>Status</th><th>Toelichting</th></tr></thead><tbody>{trs}</tbody></table></div>
 <p class="note" style="margin-top:14px">Wat jullie zelf blijven doen: een DPIA, het bewaren van de logging in het bronsysteem en het beantwoorden van verzoeken van patiënten.</p>
+</div></section>
+<section style="padding-top:0"><div class="wrap">
+<div class="sec-head"><span class="eyebrow">Voor IT</span><h2>Welke versie draait er?</h2><p class="lead">Elke versie van de applicatie heeft een vingerafdruk. Klopt die met de waarde hieronder, dan draait precies de versie die openbaar is en getest.</p></div>
+<div class="tbl"><table><thead><tr><th>Versie</th><th>Datum</th><th>SHA-256 van app/index.html</th></tr></thead><tbody>{VERS_ROWS}</tbody></table></div>
+<p class="note" style="margin-top:14px">Zelf nagaan: sla <code>app/index.html</code> op en bereken de vingerafdruk. Windows: <code>certutil -hashfile index.html SHA256</code>. macOS of Linux: <code>shasum -a 256 index.html</code>. Alle versies staan in <a href="https://github.com/koppe00/Accessguard/blob/main/versies.json">versies.json</a>.</p>
 </div></section>
 {cta("../","Ga het zelf na in de proefperiode","Inclusief offline-test en een A4 voor bestuur en FG.")}''', active="veiligheid/", ld=[APP], crumbs=[("Veiligheid","veiligheid/")])
 

@@ -491,7 +491,7 @@ fieldset.prep legend{padding:0 4px}
       <div><b>Wachtwoordzin</b>Een zin die alleen jullie organisatie kent. Daarmee gaan de gegevens op slot.</div>
       <div><b>Codes</b>Patiënten en medewerkers krijgen een code. Zonder de wachtwoordzin is niet terug te vinden wie het is.</div>
       <div><b>Opslag</b>Oordelen en toelichtingen gaan eerst op slot en worden daarna pas bewaard.</div>
-      <div><b>Leverancier</b>Ziet alleen onleesbare tekens. Ben je de wachtwoordzin kwijt, dan zijn de oordelen niet meer te openen. Bewaar hem dus goed.</div>
+      <div><b>Leverancier</b>Ziet alleen onleesbare tekens. Ben je de wachtwoordzin kwijt, dan open je de kluis alleen nog met de herstelcode. Maak die dus aan en bewaar hem goed.</div>
     </div>
     <div class="card">
       <h3><label for="keyInput">Wachtwoordzin van de organisatie</label></h3>
@@ -594,21 +594,28 @@ fieldset.prep legend{padding:0 4px}
           <tr><td>Namen alleen met een reden</td><td>Wie namen wil zien, geeft een reden op. Dat wordt vastgelegd. Na 5 minuten zijn de namen weer verborgen.</td><td><span class="st ok">werkt</span></td></tr>
           <tr><td>Ook het gebruik van AccessGuard wordt vastgelegd</td><td>Elke handeling komt in een logboek. Dat logboek wordt op slot bewaard.</td><td><span class="st ok">werkt</span></td></tr>
           <tr><td>Niemand kijkt mee als je wegloopt</td><td>Na 10 minuten zonder activiteit gaat de pagina op slot. "Sessie wissen" haalt ook alle geladen gegevens weg.</td><td><span class="st ok">werkt</span></td></tr>
-          <tr><td>Geen sporen in de browser</td><td>Er wordt niets in de browser bewaard, ook geen cookies. Sluit je het tabblad, dan zijn de gegevens weg.</td><td><span class="st ok">werkt</span></td></tr>
-          <tr><td>Het programma zelf is te controleren</td><td>Ondertekende versies en openbare broncode, zodat een ziekenhuis kan nagaan wat er draait.</td><td><span class="st prod">later</span></td></tr>
-          <tr><td>Professioneel sleutelbeheer</td><td>De sleutel komt uit de sleutelkluis van de organisatie, met een plan voor als hij kwijt is.</td><td><span class="st prod">later</span></td></tr>
+          <tr><td>Geen sporen in de browser</td><td>Er wordt niets in de browser bewaard, ook geen cookies. Sluit je het tabblad, dan zijn de gegevens weg. Alleen als je kiest voor "Exportmap koppelen en onthouden", onthoudt de browser welke map dat is, zonder inhoud.</td><td><span class="st ok">werkt</span></td></tr>
+          <tr><td>Het programma zelf is te controleren</td><td>Openbare broncode, en per versie een vingerafdruk op de website en op GitHub. Zo kan een ziekenhuis nagaan wat er draait. Ondertekenen met een certificaat volgt.<span class="tech">Technisch: SHA-256 van app/index.html, vastgelegd in versies.json en gecontroleerd door de automatische tests.</span></td><td><span class="st ok">werkt</span></td></tr>
+          <tr><td>Professioneel sleutelbeheer</td><td>Een herstelcode voor als de wachtwoordzin kwijt is, werkt al (Sleutel en opslag). Later komt de sleutel uit de sleutelkluis van de organisatie.</td><td><span class="st prod">later</span></td></tr>
           <tr><td>Logboek centraal bewaard</td><td>Het logboek gaat ook naar het centrale beveiligingssysteem van de organisatie. Dan kan niemand zijn eigen sporen wissen.</td><td><span class="st prod">later</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
     <div class="card">
+      <h3>Welke versie draait er?</h3>
+      <p class="small">Dit is AccessGuard versie <b class="mono" id="appVersie"></b>. Elke versie heeft een vingerafdruk (SHA-256). Die staat op de website, bij Veiligheid, en in het bestand versies.json op GitHub.</p>
+      <p class="small">Zelf nagaan, voor IT: sla <span class="mono">app/index.html</span> van de website op en bereken de vingerafdruk. Op Windows: <span class="mono">certutil -hashfile index.html SHA256</span>. Op macOS of Linux: <span class="mono">shasum -a 256 index.html</span>. Komt die overeen met de gepubliceerde waarde, dan draait precies de versie die openbaar is en getest.</p>
+      <p class="small muted">Dit geldt voor de losse versie op de website. De versie in Claude wordt door Claude verpakt en heeft daardoor een andere vingerafdruk.</p>
+    </div>
+
+    <div class="card">
       <h3>Wat AccessGuard niet kan voorkomen</h3>
       <ul class="limits">
         <li><b>Een besmette computer.</b> Een virus of een verkeerde browser-extensie kan meekijken met wat op het scherm staat. Werk daarom op een beheerde werkplek.</li>
-        <li><b>Een kwaadwillende update.</b> De leverancier ziet geen gegevens, maar levert wel het programma. Een slechte update zou dat kunnen veranderen. Daarom moeten versies later ondertekend en controleerbaar zijn.</li>
+        <li><b>Een kwaadwillende update.</b> De leverancier ziet geen gegevens, maar levert wel het programma. Een slechte update zou dat kunnen veranderen. Controleer daarom de vingerafdruk van de versie (zie hierboven). Ondertekenen met een certificaat volgt.</li>
         <li><b>Een code is niet anoniem.</b> Met de wachtwoordzin en de bronbestanden is te achterhalen wie het is. De privacywet (AVG) blijft dus gelden. Een DPIA (privacy-risicoanalyse) blijft nodig.</li>
-        <li><b>Wachtwoordzin kwijt is oordelen kwijt.</b> Niemand kan de opgeslagen oordelen dan nog openen, ook de leverancier niet.</li>
+        <li><b>Wachtwoordzin én herstelcode kwijt is oordelen kwijt.</b> Niemand kan de opgeslagen oordelen dan nog openen, ook de leverancier niet.</li>
         <li><b>Wanneer en hoeveel.</b> De opslag ziet wel dát er iets is bewaard, wanneer, en hoe groot het is.</li>
         <li><b>De AI-assistent.</b> In deze demo werkt de assistent via Claude. Er gaan geen persoonsgegevens heen. Toch moet de organisatie zelf besluiten of ze dit goed vindt. Later kan ook een ander model worden gebruikt, ook een model dat binnen de organisatie draait.</li>
         <li><b>Gegevens van het team.</b> Namen en e-mailadressen van gebruikers, de IT-beheerder en de factuurgegevens gaan niet op slot. De leverancier heeft ze nodig voor inloggen en facturen. Patiëntgegevens en oordelen staan daar los van.</li>
@@ -1535,6 +1542,7 @@ self.onmessage=async e=>{
 
 <script>
 const DAY=864e5;
+const APP_VERSIE='2026.11.29';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtD=t=>{if(t==null||isNaN(t))return'—';return new Date(t).toLocaleDateString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'})};
@@ -2895,6 +2903,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('click',e=>{const a=e.target.closest('[data-uitz-add]');if(a){uitzAdd(a.dataset.uitzAdd);return}const d=e.target.closest('[data-uitz-del]');if(d)uitzDel(d.dataset.uitzDel)});
 $('#btnVaultSave').addEventListener('click',vaultExport);
+$('#appVersie').textContent=APP_VERSIE;
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-dbt]');if(!b)return;const a=b.dataset.dbt,m=document.getElementById('dbtMsg');
   if(a==='sqlc'||a==='psc'){try{await navigator.clipboard.writeText(a==='sqlc'?sqlTemplate():psTemplate());m.textContent='Gekopieerd.'}catch(_){m.textContent='Kopiëren lukte niet; gebruik downloaden.'}return}
   const r=await saveFile(a==='sql'?'accessguard-views.sql':'accessguard-export.ps1',a==='sql'?sqlTemplate():psTemplate(),'text/plain');
@@ -3119,7 +3128,8 @@ const TRUST_ITEMS=[
   ['Aanleverspecificatie met standaarden','ok','Hierboven, bij "Voor IT en auditor".'],
   ['Logboek van de tool','ok','Elke handeling, op slot bewaard.'],
   ['Externe pentest','prod','Rapport van een onafhankelijke partij.'],
-  ['Ondertekende versies','prod','Met vingerafdruk per versie om te controleren wat er draait.'],
+  ['Vingerafdruk per versie','ok','SHA-256 van elke versie op de website en op GitHub. Ondertekenen met een certificaat volgt.'],
+  ['Automatische tests','ok','Bij elke wijziging draait de volledige testset op GitHub, ook op beveiliging en lekken.'],
   ['Juridische toets verwerkersrol','prod','Onderbouwing waarom de leverancier geen verwerker is.'],
   ['Ingevulde leveranciersvragenlijst','prod','Op aanvraag.']];
 function trustA4(){return'AccessGuard in het kort, voor bestuur en FG\n\n'+
