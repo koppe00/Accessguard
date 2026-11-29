@@ -399,6 +399,10 @@ fieldset.prep legend{padding:0 4px}
       <ul class="limits small"><li>10 punten als de inzage 's avonds, 's nachts of in het weekend was.</li><li>10 punten als iemand hetzelfde dossier drie keer of vaker opende.</li><li>20 punten bij een afgeschermde patiënt, zoals een bekende Nederlander.</li></ul>
       <p class="small muted">Vanaf 65 punten is het risico hoog. Van 40 tot 65 is het middel. Daaronder is het laag.</p>
     </div>
+    <div class="card">
+      <h3>Uitzonderingen</h3>
+      <div id="uitzBox"></div>
+    </div>
     <div class="rules" id="rulesBox"></div>
   </section>
 
@@ -459,6 +463,10 @@ fieldset.prep legend{padding:0 4px}
 
   <section id="v-rapport" hidden class="report">
     <div class="card" id="reportCard"></div>
+    <div class="card">
+      <div class="head"><h3>Trend per afdeling per maand</h3></div>
+      <div id="trendBox"></div>
+    </div>
     <div class="card heat">
       <div class="head"><h3>Signalen per afdeling per week</h3><span class="tag" id="heatTag"></span></div>
       <div class="tablebox" style="border:0" id="heatBox"></div>
@@ -495,6 +503,12 @@ fieldset.prep legend{padding:0 4px}
       <p class="small" id="vaultStatus">Opslag verbinden…</p>
       <div class="cipher" id="cipher">Nog niets opgeslagen.</div>
       <p class="small muted">Dit is alles wat er wordt bewaard. Er staan geen leesbare nummers, namen of oordelen in.</p>
+    </div>
+    <div class="card">
+      <h3>Kluis als bestand bewaren</h3>
+      <p class="small">Werk je zonder online opslag, of wil je een reservekopie? Sla de kluis op als bestand op je computer. Het bestand is versleuteld met dezelfde wachtwoordzin. Volgende maand open je het weer: oordelen, koppelingen, openstaande signalen, uitzonderingen en de cijfers per maand komen dan terug.</p>
+      <div class="row"><button class="btn" type="button" id="btnVaultSave">Kluis opslaan als bestand</button><label class="btn" for="vaultFile" style="cursor:pointer">Kluisbestand openen</label><input type="file" id="vaultFile" accept=".json,application/json" style="position:absolute;left:-9999px"></div>
+      <p class="small" id="vaultFileMsg" role="status"></p>
     </div>
   </section>
 
@@ -978,9 +992,11 @@ function run(cfg){
     if(s.hits.length<12)s.hits.push([i.tijdstip,i.bron||'',i.btg?1:0]);
     if(rule!=='R5b'){const m=emp.get(i.gebruiker),a=m?m.afdeling:'?';const w=Math.floor((i.tijdstip-from)/(7*DAY));(heat[a]=heat[a]||new Array(nWeeks).fill(0))[w]++}
   };
+  const PM={},mkC=new Map(),MK=t=>{const d=Math.floor(t/DAY);let s=mkC.get(d);if(s===undefined){s=monthKey(t);mkC.set(d,s)}return s};
   for(const i of inzages){
     const m=emp.get(i.gebruiker),p=i.patient,t=i.tijdstip;
-    if(m){const mk=i.gebruiker+'|'+monthKey(t);let u=monthU.get(mk);if(!u)monthU.set(mk,u=new Set());u.add(p)}
+    const mo=MK(t);{const a=m?m.afdeling:'(onbekend)',pm=PM[mo]||(PM[mo]={});pm[a]=(pm[a]||0)+1}
+    if(m){const mk=i.gebruiker+'|'+mo;let u=monthU.get(mk);if(!u)monthU.set(mk,u=new Set());u.add(p)}
     if(!m){add('R0',i,'Staat niet in de personeelslijst'+(i.bron?' · bron: '+i.bron:''));continue}
     if(m.uit_dienst_datum&&t>m.uit_dienst_datum){add('R7',i,m.uit_dienst_datum<=1?'Niet meer actief volgens de personeelsadministratie':'Uit dienst sinds '+new Date(m.uit_dienst_datum).toISOString().slice(0,10));continue}
     if(m.patient&&m.patient===p){add('R2',i,'Eigen patiëntnummer');continue}
@@ -1025,7 +1041,7 @@ function run(cfg){
     out.push({id:fnv(s.key),rule:s.rule,score:sc,sev:sc>=65?'hoog':sc>=40?'midden':'laag',factors:f,gebruiker:s.gebruiker,naam:m?m.naam:'',functie:m?m.functie:'',afdeling:m?m.afdeling:'',patient:s.patient,achternaam:pp?pp.achternaam:'',first:s.first,last:s.last,count:s.count,detail:s.detail,ctx});
   }
   out.sort((a,b)=>b.score-a.score||(b.last||0)-(a.last||0));
-  return{signals:out,stats:{inzages:inzages.length,from,to,afdelingen:[...new Set(medewerkers.map(m=>m.afdeling))].sort()},heat:{from,nWeeks,rows:heat}};
+  return{signals:out,stats:{inzages:inzages.length,from,to,afdelingen:[...new Set(medewerkers.map(m=>m.afdeling))].sort(),perMaand:PM},heat:{from,nWeeks,rows:heat}};
 }
 
 
@@ -1276,10 +1292,17 @@ function reportLeak(text,allow){
     if(found)hits.push(name+' › '+h)})}
   return{gecontroleerd:checked,treffers:hits};
 }
+/* Een bewaarde koppeling opnieuw gebruiken: bestandsnamen verschillen per maand, dus tabellen zoeken op hun kolommen. */
+function retarget(rc){const r=JSON.parse(JSON.stringify(rc)),used=new Set();
+  const roles=[['inzagelog',['tijdstip','gebruiker','patient','actie','reden','resultaat','noodknop']],['relaties',['patient','afdeling','datum','datum_tot','soort']],['medewerkers',['koppelsleutel','achternaam','voorletters','naam','afdeling','functie','uit_dienst','actief']],['rechten',['gebruiker','groep']]];
+  for(const [role,ks] of roles){const x=r[role];if(!x||!x.tabel)continue;const need=ks.map(k=>x[k]).filter(Boolean),fits=n=>SRC[n]&&need.every(c=>SRC[n].headers.includes(c));
+    if(fits(x.tabel)&&!used.has(x.tabel)){used.add(x.tabel);continue}
+    const cand=Object.keys(SRC).filter(n=>!used.has(n)&&fits(n)).sort((a,b)=>SRC[b].rows.length-SRC[a].rows.length);if(cand.length){x.tabel=cand[0];used.add(cand[0])}}
+  return r}
 function libMatch(){
   const cur=new Set(libFingerprint(SRC));let best=null;
-  for(const e of LIB){const s=new Set(e.fp);const inter=[...s].filter(x=>cur.has(x)).length;const score=inter/new Set([...s,...cur]).size;if(!best||score>best.score)best={score,entry:e}}
-  return best&&best.score>=.3?{naam:best.entry.naam,herkomst:best.entry.herkomst,overeenkomst_pct:Math.round(best.score*100),recept:best.score>=.9?best.entry.recept:undefined}:null;
+  for(const e of LIB){const s=new Set(e.fp);const inter=[...s].filter(x=>cur.has(x)).length;const score=inter/new Set([...s,...cur]).size;if(!best||score>best.score||(score===best.score&&(e.at||0)>(best.entry.at||0)))best={score,entry:e}}
+  return best&&best.score>=.3?{naam:best.entry.naam,herkomst:best.entry.herkomst,overeenkomst_pct:Math.round(best.score*100),recept:best.score>=.9?retarget(best.entry.recept):undefined}:null;
 }
 function survey(){
   const out={tabellen:[]};
@@ -1488,7 +1511,8 @@ self.onmessage=async e=>{
     else if(type==='survey'){res=survey()}
     else if(type==='validate'){res=validateSpec(p.spec)}
     else if(type==='dry'){const t=performance.now();res=dryRun(p.recept);res.ms=Math.round(performance.now()-t)}
-    else if(type==='approve'){const {D:D2}=transform(p.recept);D=D2;META={};for(const k in D)META[k]={src:'assistent',name:p.recept.naam||'Recept',rows:D[k].length};LIB.push({naam:p.recept.naam||'Recept',herkomst:'goedgekeurd door '+(p.door||'functioneel beheer')+' op '+new Date().toISOString().slice(0,10),fp:libFingerprint(SRC),recept:p.recept});res={meta:META}}
+    else if(type==='approve'){const {D:D2}=transform(p.recept);D=D2;META={};for(const k in D)META[k]={src:'assistent',name:p.recept.naam||'Recept',rows:D[k].length};const le={naam:p.recept.naam||'Recept',herkomst:'goedgekeurd door '+(p.door||'functioneel beheer')+' op '+new Date().toISOString().slice(0,10),fp:[...new Set(libFingerprint(SRC))],recept:p.recept,at:Date.now()};LIB.push(le);res={meta:META,lib:le}}
+    else if(type==='lib_add'){for(const it of p.items||[]){if(it&&it.recept&&!LIB.some(x=>x.naam===it.naam&&x.at===it.at))LIB.push(it)}res={n:LIB.length}}
     else if(type==='leak'){res=leakCheck(p.text,p.allow)}
     else if(type==='lib'){res=libMatch()}
     else if(type==='auto'){res=autoRecipe()}
@@ -1667,26 +1691,135 @@ async function computePseudo(){
   await Promise.all(emps.map(async g=>{const sig=await crypto.subtle.sign('HMAC',hmacKey,enc.encode('medewerker|'+g));pseudo.set('emp:'+g,'M·'+hex(sig).slice(0,6))}));
 }
 
+
+/* ---------- Maand op maand: koppelingen, openstaande signalen, trend en uitzonderingen (alles in de kluis) ---------- */
+let recepten=[],archief={},maanden={},uitz=[],herstel=null;
+const ARCH_F=['id','rule','score','sev','factors','gebruiker','naam','functie','afdeling','patient','achternaam','first','last','count','detail'];
+const isOpenId=id=>{const r=reviews[id];return!(r&&r.v)||((r.v==='onterecht'||r.v==='onderzoek')&&!(r.f&&r.f.af))};
+const realSource=()=>activeSource&&activeSource.type!=='demo';
+const MAAND=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+const mkOf=t=>t==null||isNaN(t)?'':new Date(t).toISOString().slice(0,7);
+const mkLabel=mk=>mk?MAAND[+mk.slice(5,7)-1]+' '+mk.slice(0,4):'';
+const dayStr=t=>new Date(t).toISOString().slice(0,10);
+function exActive(x,t){return(!x.van||t==null||t>=Date.parse(x.van))&&(t==null||t<=Date.parse(x.tot)+DAY-1)}
+function exFor(s){return uitz.find(x=>x.gebruiker===s.gebruiker&&(x.regel==='alle'||x.regel===s.rule)&&exActive(x,s.last!=null?s.last:s.first))||null}
+function afterRun(){
+  // 1. uitzonderingen met einddatum
+  let nu=0;signals.forEach(s=>{const x=exFor(s);if(x){s.uitz=x.id;nu++}else delete s.uitz});
+  if(!realSource())return{nu,carried:0};
+  // 2. openstaande signalen bewaren en meenemen
+  for(const s of signals){if(s.vorig)continue;if(isOpenId(s.id)&&!s.uitz){const a={};ARCH_F.forEach(k=>a[k]=s[k]);a.mk=mkOf(s.first!=null?s.first:s.last);a.bron=activeSource.naam;archief[s.id]=a}else delete archief[s.id]}
+  for(const id in archief)if(!isOpenId(id))delete archief[id];
+  const cur=new Set(signals.map(s=>s.id));const carried=Object.values(archief).filter(a=>!cur.has(a.id)).map(a=>Object.assign({},a,{vorig:true,factors:a.factors||[],ctx:null}));
+  carried.forEach(s=>{const x=exFor(s);if(x)s.uitz=x.id});
+  signals=signals.concat(carried);
+  // 3. trend per afdeling per maand
+  const pm=stats.perMaand||{},sm={};
+  for(const s of signals){if(s.vorig)continue;const mk=mkOf(s.first!=null?s.first:s.last);if(!mk)continue;const a=s.afdeling||'(onbekend)';const o=(sm[mk]=sm[mk]||{});const e=(o[a]=o[a]||{n:0,h:0});e.n++;if(s.sev==='hoog')e.h++}
+  for(const mk of new Set([...Object.keys(pm),...Object.keys(sm)])){maanden[mk]={at:Date.now(),bron:activeSource.naam,inz:pm[mk]||{},sig:sm[mk]||{}}}
+  const ks=Object.keys(maanden).sort();while(ks.length>24)delete maanden[ks.shift()];
+  scheduleSave();
+  return{nu,carried:carried.length};
+}
+function trendRows(){
+  const cur={};if(!realSource()&&stats.perMaand){const sm={};signals.forEach(s=>{if(s.vorig)return;const mk=mkOf(s.first!=null?s.first:s.last);if(!mk)return;const a=s.afdeling||'(onbekend)';const o=(sm[mk]=sm[mk]||{});const e=(o[a]=o[a]||{n:0,h:0});e.n++;if(s.sev==='hoog')e.h++});
+    for(const mk in stats.perMaand)cur[mk]={inz:stats.perMaand[mk],sig:sm[mk]||{}}}
+  const M=realSource()?maanden:cur,tot=mk=>Object.values((M[mk]||{}).inz||{}).reduce((x,y)=>x+y,0),all=Object.keys(M).sort(),mx=Math.max(0,...all.map(tot));
+  const mks=all.filter(mk=>tot(mk)>=mx*.25).slice(-6);if(mks.length<2)return null;
+  const afd=new Map();mks.forEach(mk=>{const m=M[mk];Object.entries(m.inz||{}).forEach(([a,n])=>{const e=afd.get(a)||{inz:0};e.inz+=n;afd.set(a,e)})});
+  const rows=[...afd.entries()].filter(([a])=>a!=='(onbekend)').sort((x,y)=>y[1].inz-x[1].inz).slice(0,12).map(([a])=>({a,cells:mks.map(mk=>{const m=M[mk],i=(m.inz||{})[a]||0,s=((m.sig||{})[a]||{n:0,h:0});return{i,n:s.n,h:s.h,r:i?1000*s.n/i:null}})}));
+  return{mks,rows};
+}
+function trendHtml(){
+  const t=trendRows();if(!t)return'<p class="small muted">Een trend verschijnt zodra er twee of meer maanden zijn gecontroleerd. Controleer elke maand met dezelfde koppeling; de cijfers per maand worden op slot in de kluis bewaard.</p>';
+  const f=x=>x==null?'—':x.toLocaleString('nl-NL',{maximumFractionDigits:1});
+  return'<div class="tablebox" style="border:0"><table class="trend"><thead><tr><th>Afdeling</th>'+t.mks.map(mk=>'<th>'+esc(mkLabel(mk))+'</th>').join('')+'<th>Verloop</th></tr></thead><tbody>'+
+    t.rows.map(r=>{const a=r.cells[r.cells.length-2],b=r.cells[r.cells.length-1];let arrow='<span class="muted">gelijk</span>';if(a.i<100||b.i<100||b.i<a.i*.5)arrow='<span class="muted">te weinig gegevens</span>';else if(a.r!=null&&b.r!=null){const d=b.r-a.r;if(Math.abs(d)>=Math.max(1,a.r*.2))arrow=d>0?'<span style="color:var(--hoog)">↑ meer</span>':'<span style="color:var(--ok)">↓ minder</span>'}
+      return'<tr><td>'+esc(AFD[r.a]||r.a)+'</td>'+r.cells.map(c=>'<td title="'+c.n+' signalen op '+nf(c.i)+' inzages, waarvan '+c.h+' hoog">'+f(c.r)+'</td>').join('')+'<td>'+arrow+'</td></tr>'}).join('')+
+    '</tbody></table></div><p class="muted small">Signalen per 1.000 inzages, per afdeling van de medewerker. "Meer" of "minder" betekent minstens 20% verschil met de maand ervoor. Bij minder dan 100 inzages, of een maand die maar half in de bestanden zit, staat er "te weinig gegevens".</p>';
+}
+function uitzHtml(){
+  if(!uitz.length)return'<p class="small muted">Nog geen uitzonderingen. Je legt er een vast bij een signaal: open het signaal en kies "Uitzondering vastleggen". Elke uitzondering heeft een einddatum en een reden.</p>';
+  const now=stats.to||Date.now();
+  return'<div class="tablebox" style="border:0"><table><thead><tr><th>Medewerker</th><th>Regel</th><th>Geldig tot</th><th>Reden</th><th>Vastgelegd</th><th></th></tr></thead><tbody>'+
+    uitz.slice().sort((a,b)=>a.tot.localeCompare(b.tot)).map(x=>{const exp=Date.parse(x.tot)+DAY-1<now;return'<tr><td>'+(showNames?esc(x.gebruiker):'<span class="mono">'+esc(empPseudo(x.gebruiker))+'</span>')+'</td><td>'+esc(x.regel==='alle'?'alle regels':(RULE[x.regel]?RULE[x.regel].naam:x.regel))+'</td><td>'+fmtD(Date.parse(x.tot))+(exp?' <span class="fac">verlopen</span>':'')+'</td><td>'+esc(x.reden)+'</td><td class="small">'+esc(reviewerName(x.by))+' · '+fmtD(x.at)+'</td><td><button class="btn" type="button" data-uitz-del="'+esc(x.id)+'"'+(can('oordeel')?'':' disabled')+'>Intrekken</button></td></tr>'}).join('')+'</tbody></table></div>';
+}
+function renderUitz(){const b=document.getElementById('uitzBox');if(b)b.innerHTML=uitzHtml()}
+function uitzFormHtml(s){
+  const max=new Date((stats.to||Date.now())+365*DAY).toISOString().slice(0,10),def=new Date((stats.to||Date.now())+90*DAY).toISOString().slice(0,10);
+  return'<div><h3>Uitzondering vastleggen</h3><p class="small muted" style="margin-top:4px">Voor een bekende, terechte situatie, zoals een detachering of een tijdelijke taak. Signalen vallen dan tot de einddatum onder "Uitgezonderd". Ze blijven zichtbaar.</p>'+
+    '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><label class="small" for="ux-r-'+s.id+'">Voor</label><select class="oordeel" id="ux-r-'+s.id+'"><option value="'+s.rule+'">Alleen deze regel: '+esc(RULE[s.rule].naam)+'</option><option value="alle">Alle regels voor deze medewerker</option></select>'+
+    '<label class="small" for="ux-t-'+s.id+'">Geldig tot (hoogstens een jaar)</label><input class="inp" type="date" id="ux-t-'+s.id+'" value="'+def+'" max="'+max+'">'+
+    '<label class="small" for="ux-n-'+s.id+'">Reden</label><input class="inp" id="ux-n-'+s.id+'" placeholder="Bijvoorbeeld: gedetacheerd bij Geriatrie tot 1 maart">'+
+    '<button class="btn" type="button" data-uitz-add="'+s.id+'"'+(can('oordeel')?'':' disabled')+'>Vastleggen</button><span class="err" id="ux-e-'+s.id+'" role="status"></span></div></div>';
+}
+function uitzAdd(id){
+  const s=signals.find(x=>x.id===id);if(!s)return;const r=$('#ux-r-'+id).value,t=$('#ux-t-'+id).value,n=$('#ux-n-'+id).value.trim(),e=$('#ux-e-'+id);
+  const lim=(stats.to||Date.now())+366*DAY;if(!t||isNaN(Date.parse(t))){e.textContent='Kies een einddatum.';return}if(Date.parse(t)>lim){e.textContent='Een uitzondering geldt hoogstens een jaar.';return}if(n.length<5){e.textContent='Schrijf een reden van minstens vijf tekens.';return}
+  const x={id:'u'+Date.now().toString(36),gebruiker:s.gebruiker,regel:r,tot:t,van:dayStr(stats.from||s.first||Date.now()),reden:n,by:myId||'lokaal',at:Date.now()};
+  uitz.push(x);log('Uitzondering vastgelegd',empPseudo(s.gebruiker)+' · '+(r==='alle'?'alle regels':r)+' · tot '+t+' · '+n);
+  signals.forEach(y=>{const z=exFor(y);if(z)y.uitz=z.id});scheduleSave();openId=null;renderAll();renderUitz();
+}
+function uitzDel(id){const x=uitz.find(u=>u.id===id);if(!x)return;uitz=uitz.filter(u=>u.id!==id);log('Uitzondering ingetrokken',empPseudo(x.gebruiker)+' · '+(x.regel==='alle'?'alle regels':x.regel)+' · was tot '+x.tot);
+  signals.forEach(y=>{const z=exFor(y);if(z)y.uitz=z.id;else delete y.uitz});scheduleSave();renderAll();renderUitz()}
+async function vaultRestore(obj){
+  const r=obj.reviews||obj;reviews=Object.assign({},r,reviews);
+  if(Array.isArray(obj.log)){const seen=new Set(logbook.map(x=>x.t+'|'+x.a));logbook=obj.log.filter(x=>!seen.has(x.t+'|'+x.a)).concat(logbook).sort((a,b)=>a.t-b.t).slice(-500)}
+  if(Array.isArray(obj.recepten)){const have=new Set(recepten.map(x=>x.naam+'|'+x.at));recepten=recepten.concat(obj.recepten.filter(x=>!have.has(x.naam+'|'+x.at))).slice(-20);try{await call('lib_add',{items:recepten})}catch(_){}}
+  if(obj.archief)archief=Object.assign({},obj.archief,archief);
+  if(obj.maanden)maanden=Object.assign({},obj.maanden,maanden);
+  if(Array.isArray(obj.uitz)){const have=new Set(uitz.map(x=>x.id));uitz=uitz.concat(obj.uitz.filter(x=>!have.has(x.id)))}
+  if(obj.herstel&&!herstel)herstel=obj.herstel;
+  if(stats.from&&signals.length){signals=signals.filter(s=>!s.vorig);afterRun()}
+  return Object.keys(r).length;
+}
+async function saveFile(name,text,type){
+  try{const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(d){await d.save({filename:name,data:new Blob([text],{type})});return'ok'}}catch(e){if(e&&e.code==='declined')return'declined';if(e&&e.code&&!/unavailable|not_granted|capability/.test(e.code))return'fout'}
+  try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return'ok'}catch(_){return'fout'}
+}
+async function vaultExport(){
+  const m=$('#vaultFileMsg');if(!aesKey){m.textContent='Stel eerst de wachtwoordzin in.';return}
+  const rec=await encryptReviews();const full=Object.assign({},rec,{ct:rec.ct+(rec._rest||[]).join(''),delen:1,soort:'accessguard-kluis',org:org&&org.naam||''});delete full._rest;
+  const r=await saveFile('accessguard-kluis-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(full),'application/json');
+  m.textContent=r==='ok'?'Kluisbestand aangeboden om op te slaan. Het is versleuteld: zonder de wachtwoordzin is het niet te lezen.':r==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet in deze weergave.';
+  if(r==='ok')log('Kluisbestand opgeslagen','versleuteld, '+nf(Math.round(full.ct.length*3/4))+' bytes');
+}
+async function vaultImport(file){
+  const m=$('#vaultFileMsg');if(!aesKey){m.textContent='Stel eerst de wachtwoordzin in.';return}
+  try{const rec=JSON.parse(await file.text());if(!rec||!rec.ct||!rec.iv)throw new Error('Dit is geen kluisbestand van AccessGuard.');
+    let obj;try{obj=await tryDecrypt(Object.assign({},rec,{delen:1}))}catch(_){throw new Error('Deze wachtwoordzin past niet bij dit kluisbestand.')}
+    const n=await vaultRestore(obj);m.textContent='Kluisbestand geopend: '+n+' oordelen, '+(obj.recepten||[]).length+' koppelingen, '+Object.keys(obj.archief||{}).length+' openstaande signalen en '+Object.keys(obj.maanden||{}).length+' maanden.';
+    log('Kluisbestand geopend',file.name);scheduleSave();await resolveNames();renderAll();renderUitz()}
+  catch(e){m.textContent=e.message}
+}
+
 /* ---------- Kluis ---------- */
 function setVault(state,text){
   vaultState=state;
   $('#vaultTop').textContent=text;$('#vaultStatus').textContent=text;
   $('#vaultPill i').className=state==='ok'?'':'warn';
 }
+async function zipB(u8){if(typeof CompressionStream==='undefined'||typeof Response==='undefined')return null;const st=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
+async function unzipB(u8){const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
+const PART=180000;
+function vaultPayload(){return{reviews,log:logbook,recepten,archief,maanden,uitz,herstel}}
 async function encryptReviews(){
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,new TextEncoder().encode(JSON.stringify({reviews,log:logbook})));
-  return{v:1,alg:'AES-256-GCM',kdf:'PBKDF2-SHA256-200k',iv:b64(iv),ct:b64(ct),saved:new Date().toISOString()};
+  const raw=new TextEncoder().encode(JSON.stringify(vaultPayload()));let z=null;try{z=await zipB(raw)}catch(_){z=null}
+  const iv=crypto.getRandomValues(new Uint8Array(12));const ct=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,z||raw));
+  const parts=[];for(let i=0;i<ct.length;i+=PART)parts.push(ct.slice(i,i+PART));if(!parts.length)parts.push('');
+  return{v:2,alg:'AES-256-GCM',kdf:'PBKDF2-SHA256-200k',zip:z?'deflate-raw':null,iv:b64(iv),ct:parts[0],delen:parts.length,saved:new Date().toISOString(),_rest:parts.slice(1)};
 }
 async function tryDecrypt(rec){
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},aesKey,unb64(rec.ct));
+  let ct=rec.ct;if(rec.delen>1)for(let k=1;k<rec.delen;k++){const d=await db.doc(vaultPath+'-deel-'+k).get();if(!d.exists)throw new Error('deel ontbreekt');ct+=d.data().ct}
+  let pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},aesKey,unb64(ct)));if(rec.zip)pt=await unzipB(pt);
   return JSON.parse(new TextDecoder().decode(pt));
 }
 function showCipher(rec){
   vaultCipher=rec;
   if(!rec){$('#cipher').textContent='Nog niets opgeslagen.';$('#vaultMeta').textContent='';return}
-  $('#cipher').textContent=JSON.stringify({v:rec.v,alg:rec.alg,kdf:rec.kdf,iv:rec.iv,ct:rec.ct,saved:rec.saved},null,1);
-  $('#vaultMeta').textContent=nf(Math.round(rec.ct.length*3/4))+' bytes, op slot';
+  const ctv=rec.ct.length>1600?rec.ct.slice(0,1600)+'… ('+(rec.delen>1?rec.delen+' delen, ':'')+'ingekort)':rec.ct;
+  $('#cipher').textContent=JSON.stringify(Object.assign({v:rec.v,alg:rec.alg,kdf:rec.kdf},rec.zip?{zip:rec.zip}:{},{iv:rec.iv,ct:ctv},rec.delen>1?{delen:rec.delen}:{},{saved:rec.saved}),null,1);
+  $('#vaultMeta').textContent=nf(Math.round((rec.ct.length+(rec._rest||[]).reduce((a,x)=>a+x.length,0))*3/4)*(rec.delen>1&&!rec._rest?rec.delen:1))+' bytes, op slot';
 }
 async function connectVault(){
   if(!window.claude||!window.claude.use){setVault('none','Opslag niet beschikbaar: oordelen blijven alleen in dit tabblad');return}
@@ -1704,9 +1837,8 @@ async function connectVault(){
   }catch(e){clearTimeout(timer);setVault('none','Opslag niet bereikbaar: oordelen blijven alleen in dit tabblad')}
 }
 async function unlock(rec){
-  try{const obj=await tryDecrypt(rec);const r=obj.reviews||obj;reviews=Object.assign({},r,reviews);
-    if(Array.isArray(obj.log)){const seen=new Set(logbook.map(x=>x.t+'|'+x.a));logbook=obj.log.filter(x=>!seen.has(x.t+'|'+x.a)).concat(logbook).sort((a,b)=>a.t-b.t).slice(-500)}
-    vaultLocked=null;setVault('ok','Opslag open · '+Object.keys(r).length+' oordelen bewaard');await resolveNames();renderSignals();renderReport()}
+  try{const obj=await tryDecrypt(rec);const n=await vaultRestore(obj);
+    vaultLocked=null;setVault('ok','Opslag open · '+n+' oordelen bewaard'+(recepten.length?' · '+recepten.length+' koppeling(en)':''));await resolveNames();renderSignals();renderReport();renderUitz()}
   catch(_){vaultLocked=rec;setVault('locked','Opslag dicht: deze wachtwoordzin past niet bij de bewaarde oordelen')}
 }
 function scheduleSave(){
@@ -1716,7 +1848,7 @@ function scheduleSave(){
 async function saveVault(){
   if(vaultWriting||!vaultDirty)return;
   vaultWriting=true;vaultDirty=false;
-  try{const rec=await encryptReviews();await db.doc(vaultPath).set(rec);showCipher(rec);
+  try{const rec=await encryptReviews();const rest=rec._rest;delete rec._rest;for(let k=0;k<rest.length;k++)await db.doc(vaultPath+'-deel-'+(k+1)).set({ct:rest[k]});await db.doc(vaultPath).set(rec);showCipher(Object.assign({},rec,{_rest:rest}));
     setVault('ok','Op slot bewaard om '+new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}))}
   catch(e){setVault('err','Opslaan mislukt ('+(e&&e.code||'fout')+'). Wijzigingen staan nog in dit tabblad.');vaultDirty=true}
   finally{vaultWriting=false;if(vaultDirty)scheduleSave()}
@@ -1759,7 +1891,8 @@ async function runChecks(){
     const sum=cfgSummary(),sig=JSON.stringify(sum);
     if(lastCfgSig&&sig!==lastCfgSig)log('Instellingen gewijzigd',cfgDiff(JSON.parse(lastCfgSig),sum));
     lastCfgSig=sig;
-    const r=await call('run',{cfg});signals=r.signals;stats=r.stats;heat=r.heat;lastMs=r.ms;await computePseudo();
+    const r=await call('run',{cfg});signals=r.signals;stats=r.stats;heat=r.heat;lastMs=r.ms;const ar=afterRun();await computePseudo();
+    if(ar.carried)log('Openstaande signalen meegenomen',ar.carried+' uit eerdere controles');
     if(dataReadyAt==null)dataReadyAt=performance.now();
     const dev=cfgDeviations();
     log('Controles uitgevoerd',nf(stats.inzages)+' inzages, '+signals.length+' signalen · '+(dev.length?'afwijkend: '+dev.join('; '):'standaardinstellingen'));
@@ -1793,7 +1926,7 @@ const reviewed=s=>!!(reviews[s.id]&&reviews[s.id].v);
 const needsFollow=s=>{const r=reviews[s.id];return!!(r&&(r.v==='onterecht'||r.v==='onderzoek')&&!(r.f&&r.f.af))};
 function renderTiles(){
   if(busy)return;
-  const c={hoog:0,midden:0,laag:0};signals.forEach(s=>c[s.sev]++);
+  const c={hoog:0,midden:0,laag:0};signals.forEach(s=>{if(!s.uitz)c[s.sev]++});
   const done=signals.filter(reviewed).length,fol=signals.filter(needsFollow).length;
   $('#tiles').innerHTML=
     '<div class="tile"><b style="font-size:19px">'+fmtD(stats.from)+' – '+fmtD(stats.to)+'</b><span>'+nf(stats.inzages||0)+' inzages, allemaal gecontroleerd</span></div>'+
@@ -1808,15 +1941,17 @@ function renderTiles(){
 }
 function renderChips(){
   const cnt={};signals.forEach(s=>cnt[s.rule]=(cnt[s.rule]||0)+1);
-  let items=[['alle','Alle',signals.length],['open','Nog bekijken',signals.filter(s=>!reviewed(s)).length],['vervolg','Nog afhandelen',signals.filter(needsFollow).length],['hoog','Hoog risico',signals.filter(s=>s.sev==='hoog').length],['Toegangsrechten','Toegangsrechten',signals.filter(s=>RULE[s.rule].cat==='Toegangsrechten').length]]
-    .concat(RULES.filter(r=>cnt[r.id]).map(r=>[r.id,r.naam,cnt[r.id]]));
+  const nVorig=signals.filter(s=>s.vorig).length,nUitz=signals.filter(s=>s.uitz).length;
+  let items=[['alle','Alle',signals.filter(s=>!s.uitz).length],['open','Nog bekijken',signals.filter(s=>!s.uitz&&!reviewed(s)).length],['vervolg','Nog afhandelen',signals.filter(needsFollow).length],['hoog','Hoog risico',signals.filter(s=>s.sev==='hoog').length],['Toegangsrechten','Toegangsrechten',signals.filter(s=>RULE[s.rule].cat==='Toegangsrechten').length]]
+    .concat(nVorig?[['vorig','Uit eerdere maanden',nVorig]]:[]).concat(nUitz?[['uitz','Uitgezonderd',nUitz]]:[]).concat(RULES.filter(r=>cnt[r.id]).map(r=>[r.id,r.naam,cnt[r.id]]));
   let h=items.map(([k,l,n])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+esc(l)+'<em>'+n+'</em></button>').join('');
   if(empFilter)h='<button class="chip" data-clear-emp="1" aria-pressed="true">Medewerker '+esc(showNames?(signals.find(s=>s.gebruiker===empFilter)||{}).naam||empFilter:empPseudo(empFilter))+' ×</button>'+h;
   $('#chips').innerHTML=h;
   $('#modeSig').setAttribute('aria-pressed',String(viewMode==='signaal'));$('#modeEmp').setAttribute('aria-pressed',String(viewMode==='medewerker'));
 }
+function matchF(s){if(filter==='uitz')return!!s.uitz;if(s.uitz)return false;return filter==='alle'||(filter==='open'?!reviewed(s):filter==='vervolg'?needsFollow(s):filter==='hoog'?s.sev==='hoog':filter==='vorig'?!!s.vorig:(filter===s.rule||RULE[s.rule].cat===filter))}
 function visible(){
-  const v=signals.filter(s=>(!empFilter||s.gebruiker===empFilter)&&(filter==='alle'||(filter==='open'?!reviewed(s):filter==='vervolg'?needsFollow(s):filter==='hoog'?s.sev==='hoog':(filter===s.rule||RULE[s.rule].cat===filter))));
+  const v=signals.filter(s=>(!empFilter||s.gebruiker===empFilter)&&matchF(s));
   return sortBy==='datum'?v.slice().sort((a,b)=>(b.last||0)-(a.last||0)):v;
 }
 const SIG_HEAD='<tr><th>Risico</th><th>Wat valt op</th><th>Laatste inzage</th><th>Medewerker</th><th>Patiënt</th><th>Details</th><th>Oordeel</th></tr>';
@@ -1833,7 +1968,7 @@ function renderTable(){
     const tijd=s.last?fmtDT(s.last)+(s.count>1&&r.cat==='Inzage'&&s.rule!=='R6'?'<br><span class="muted" style="font-size:12.5px">'+s.count+'× sinds '+fmtD(s.first)+'</span>':''):'<span class="muted">—</span>';
     let h='<tr class="sig '+s.sev+'" data-id="'+s.id+'" tabindex="0" aria-expanded="'+(openId===s.id)+'">'+
       '<td><div class="score '+s.sev+'"><b>'+s.score+'</b><div class="bar"><i style="width:'+s.score+'%"></i></div><span class="pill '+s.sev+'" style="align-self:flex-start">'+SEVL[s.sev]+'</span></div></td>'+
-      '<td data-l="Wat valt op"><b style="font-weight:500">'+esc(r.naam)+'</b><br><span class="mono muted" style="font-size:11px">'+r.id+'</span></td>'+
+      '<td data-l="Wat valt op"><b style="font-weight:500">'+esc(r.naam)+'</b><br><span class="mono muted" style="font-size:11px">'+r.id+'</span>'+(s.vorig?'<br><span class="fac">uit '+esc(mkLabel(s.mk))+'</span>':'')+(s.uitz?'<br><span class="fac">uitgezonderd</span>':'')+'</td>'+
       '<td data-l="Laatste inzage">'+tijd+'</td><td data-l="Medewerker">'+who(s)+'</td><td data-l="Patiënt">'+patLabel(s)+'</td>'+
       '<td data-l="Details">'+esc(s.detail)+(s.factors.length?'<div>'+s.factors.map(f=>'<span class="fac">'+esc(f)+'</span>').join('')+'</div>':'')+'</td>'+
       '<td data-l="Oordeel"><select class="oordeel" data-v="'+v+'" data-id="'+s.id+'" aria-label="Oordeel" id="o-'+s.id+'"'+(can('oordeel')?'':' disabled')+'>'+
@@ -1847,7 +1982,7 @@ const fmtShort=t=>new Date(t).toLocaleString('nl-NL',{day:'2-digit',month:'2-dig
 function renderEmpTable(){
   $('#sigHead').innerHTML=EMP_HEAD;
   const g=new Map();
-  signals.filter(s=>filter==='alle'||(filter==='open'?!reviewed(s):filter==='vervolg'?needsFollow(s):filter==='hoog'?s.sev==='hoog':(filter===s.rule||RULE[s.rule].cat===filter))).forEach(s=>{
+  signals.filter(matchF).forEach(s=>{
     let e=g.get(s.gebruiker);if(!e)g.set(s.gebruiker,e={s,max:0,sev:'laag',n:0,inz:0,pats:new Set(),rules:new Set(),open:0,last:0});
     if(s.score>e.max){e.max=s.score;e.sev=s.sev}e.n++;e.inz+=s.count;if(s.patient)e.pats.add(s.patient);e.rules.add(s.rule);if(!reviewed(s))e.open++;if((s.last||0)>e.last)e.last=s.last||0});
   const rows=[...g.entries()].sort((a,b)=>b[1].max-a[1].max||b[1].n-a[1].n);
@@ -1884,6 +2019,10 @@ function detailHtml(s){
     (needNote===s.id?'<p class="err" style="margin-top:4px">Schrijf eerst een toelichting. Kies daarna opnieuw het oordeel. Bij "niet in orde" en "nog uitzoeken" is een toelichting verplicht.</p>':'')+
     (rv.v?'<p class="small muted" style="margin-top:4px">'+esc(OORDEEL[rv.v])+' · '+esc(reviewerName(rv.by))+(rv.at?' · '+fmtShort(rv.at):'')+'</p>':'')+'</div>');
   const fh=followHtml(s);if(fh)parts.push(fh);
+  if(s.vorig)parts.unshift('<div><h3>Uit een eerdere controle</h3><p class="small" style="margin-top:6px">Dit signaal komt uit '+esc(mkLabel(s.mk))+' (bron: '+esc(s.bron||'onbekend')+') en is nog niet afgerond. De inzages zelf zitten niet in de bestanden van nu. Beoordeel of rond het hier af; daarna verdwijnt het uit deze lijst.</p></div>');
+  const ux=s.uitz&&uitz.find(x=>x.id===s.uitz);
+  if(ux)parts.push('<div><h3>Uitgezonderd</h3><p class="small" style="margin-top:6px">Tot '+fmtD(Date.parse(ux.tot))+' · '+esc(ux.reden)+' · vastgelegd door '+esc(reviewerName(ux.by))+' op '+fmtD(ux.at)+'.</p><button class="btn" type="button" data-uitz-del="'+esc(ux.id)+'"'+(can('oordeel')?'':' disabled')+'>Intrekken</button></div>');
+  else if(s.gebruiker)parts.push(uitzFormHtml(s));
   return'<div class="dgrid">'+parts.join('')+'</div>';
 }
 function renderSources(){
@@ -1920,7 +2059,9 @@ function reportData(){
     'Niet als inzage geteld':(il.negeer_acties||[]).join(', ')||'geen',
     'Afdelingen die alles mogen zien':cfg.breed.map(c=>AFD[c]||c).join(', ')||'geen',
     'Uitgezette regels':RULES.filter(r=>!cfg.rules[r.id]).map(r=>r.id+' '+r.naam).join(', ')||'geen',
-    'Afwijkende instellingen':cfgDeviations().filter(x=>!/^Uitgezette/.test(x)).join('; ')||'geen'};
+    'Afwijkende instellingen':cfgDeviations().filter(x=>!/^Uitgezette/.test(x)).join('; ')||'geen',
+    'Uitzonderingen':uitz.length?uitz.filter(x=>Date.parse(x.tot)+DAY-1>=(stats.to||0)).length+' geldig, '+signals.filter(s=>s.uitz).length+' signalen uitgezonderd':'geen',
+    'Meegenomen uit eerdere maanden':signals.filter(s=>s.vorig).length+' openstaande signalen'};
   const sameHand=!!(activeSource.doorId&&by[activeSource.doorId]);
   const open=signals.filter(s=>!reviewed(s)).sort((a,b)=>b.score-a.score);
   return{per,tot,fol,by,scope,sameHand,open};
@@ -1940,7 +2081,7 @@ function renderReport(){
     '<h3>Wie heeft beoordeeld</h3>'+kv(Object.keys(d.by).length?Object.fromEntries(Object.entries(d.by).map(([k,v])=>[reviewerName(k),v+' oordelen'])):{'Nog niemand':'—'})+
     '<h3>Nog te bekijken</h3>'+(d.open.length?'<ul class="limits">'+d.open.slice(0,15).map(s=>'<li>'+esc(RULE[s.rule].naam)+' · '+esc(empPseudo(s.gebruiker))+' · score '+s.score+(s.last?' · '+fmtD(s.last):'')+'</li>').join('')+(d.open.length>15?'<li class="muted">en '+(d.open.length-15)+' meer</li>':'')+'</ul>':'<p class="small">Alles is bekeken.</p>')+
     '<p class="muted small">Controlecode '+esc(fp)+'. Medewerkers en patiënten staan in dit rapport als code.</p>';
-  renderHeat();
+  renderHeat();const tb=document.getElementById('trendBox');if(tb)tb.innerHTML=trendHtml();
 }
 function reportText(){
   const d=reportData(),f=d.fol;
@@ -1971,7 +2112,7 @@ function renderHeat(){
     rows.map(([a,arr])=>'<tr><td>'+esc(AFD[a]||(a==='?'?'Onbekend account':a))+'</td>'+cols.map(w=>{const v=arr[w]||0;return'<td style="background:'+(v?'color-mix(in srgb,var(--hoog) '+Math.round(12+68*v/max)+'%,transparent)':'transparent')+';color:'+(v/max>.55?'var(--surface)':'var(--ink)')+'">'+(v||'')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table>':'<p class="muted small" style="padding:10px">Geen inzagesignalen.</p>';
 }
 function renderSignals(){renderTiles();renderChips();renderTable()}
-function renderAll(){renderSignals();renderSources();renderRules();renderReport()}
+function renderAll(){renderSignals();renderSources();renderRules();renderReport();renderUitz()}
 
 /* ---------- Bron-assistent ---------- */
 const asst={overview:null,survey:null,last:null,lastRecept:null,final:null,ctl:null,seen:[],running:false,leak:null,label:'',disclosed:new Set()};
@@ -2038,6 +2179,7 @@ async function chooseSource(id,label,files){
   try{try{asst.overview=id?await call('scn_load',{id}):await call('scn_files',{files})}finally{onProg=null}asst.label=label;
     renderOverview(asst.overview);resetAgentUi();await renderAiPreview();
     $('#btnAgent').disabled=false;$('#btnLib').disabled=false;$('#btnDemoAgent').disabled=false;if(aiAvail==null)await checkAi();$('#agentState').textContent='Klaar om te koppelen.';$('#agentTag').textContent=label;
+    try{const lm=await call('lib');if(lm&&lm.recept&&recepten.some(x=>x.naam===lm.naam)){feedItem('ok','Zelfde opbouw als een eerdere maand','Deze bestanden lijken '+lm.overeenkomst_pct+'% op de koppeling "'+lm.naam+'" ('+lm.herkomst+'). Kies "'+$('#btnLib').textContent.trim()+'" om die opnieuw te gebruiken.');$('#agentState').textContent='Bekende opbouw gevonden. Je kunt de koppeling van vorige keer gebruiken.'}}catch(_){}
     log('Bron gekozen om te koppelen',label);
   }catch(e){$('#agentState').textContent='Inlezen lukte niet: '+e.message}
 }
@@ -2173,6 +2315,7 @@ async function libOnly(){
 }
 async function approveRecipe(rc,door){
   try{const r=await call('approve',{recept:rc,door});meta=r.meta;files={};
+    if(r.lib){recepten=recepten.filter(x=>x.naam!==r.lib.naam).concat([Object.assign({},r.lib,{at:Date.now(),door})]).slice(-20);scheduleSave()}
     cfg.breed=(rc.breed_afdelingen||[]).slice();sourceBreed=cfg.breed.slice();empFilter=null;
     activeSource={type:'recept',naam:rc.naam||'Recept',door,doorId:myId||null,at:Date.now(),recept:rc};
     log('Koppeling goedgekeurd',(rc.naam||'Koppeling')+' door '+door);
@@ -2418,7 +2561,7 @@ async function logout(){
   clearTimeout(vaultTimer);if(vaultDirty&&db&&aesKey&&!vaultLocked){try{await saveVault()}catch(_){}}
   try{worker.terminate()}catch(_){}Object.keys(pend).forEach(k=>delete pend[k]);startWorker();
   session=null;org=null;aesKey=null;hmacKey=null;pseudo=new Map();locked=false;clearTimeout(idleTimer);
-  meta={};files={};signals=[];stats={};heat=null;reviews={};logbook=[];openId=null;empFilter=null;dataReadyAt=null;
+  meta={};files={};signals=[];stats={};heat=null;reviews={};logbook=[];openId=null;empFilter=null;dataReadyAt=null;recepten=[];archief={};maanden={};uitz=[];herstel=null;
   vaultCipher=null;vaultLocked=null;vaultPath=null;vaultState='connect';activeSource={type:'demo',naam:'Voorbeeldgegevens',door:null,doorId:null,at:null,recept:null};
   $('#app').hidden=true;$('#lockScreen').hidden=true;$('#userPill').hidden=true;$('#itPill').hidden=true;$('#sigBody').innerHTML='';$('#tiles').innerHTML='';
   gate={view:'login',p:null,mailCode:null,mailEmail:'',err:'',prefillName:gate.prefillName};$('#gate').hidden=false;renderGate();
@@ -2568,6 +2711,9 @@ document.addEventListener('click',async e=>{
   else if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify(REP.draft,null,1));REP.msg='Gekopieerd.'}catch(_){REP.msg='Kopiëren lukte niet.'}renderReportBox()}
   else if(a==='download'){const blob=new Blob([JSON.stringify(REP.draft,null,1)],{type:'application/json'});const u=URL.createObjectURL(blob);const x=document.createElement('a');x.href=u;x.download='accessguard-structuurmelding-'+REP.draft.id+'.json';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);log('Structuurmelding gedownload',REP.draft.id)}
 });
+document.addEventListener('click',e=>{const a=e.target.closest('[data-uitz-add]');if(a){uitzAdd(a.dataset.uitzAdd);return}const d=e.target.closest('[data-uitz-del]');if(d)uitzDel(d.dataset.uitzDel)});
+$('#btnVaultSave').addEventListener('click',vaultExport);
+$('#vaultFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)vaultImport(f);e.target.value=''});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='repOk1'){REP.ok1=t.checked;renderReportBox()}else if(t.id==='repOk2'){REP.ok2=t.checked;renderReportBox()}});
 
 /* ---------- Back-end (eigenaar): binnengekomen meldingen ---------- */
@@ -2904,7 +3050,7 @@ $('#btnWipe').addEventListener('click',async()=>{
   await lock('Sessie gewist.');
   try{worker.terminate()}catch(_){}
   Object.keys(pend).forEach(k=>delete pend[k]);
-  startWorker();meta={};files={};signals=[];stats={};heat=null;openId=null;dataReadyAt=null;reviews={};pseudo=new Map();
+  startWorker();meta={};files={};signals=[];stats={};heat=null;openId=null;dataReadyAt=null;reviews={};pseudo=new Map();recepten=[];archief={};maanden={};uitz=[];herstel=null;
   $('#dataNote').textContent='Sessie gewist. Laad na ontgrendelen opnieuw bronnen.';
 });
 $('#sigBody').addEventListener('click',e=>{if(e.target.closest('select,textarea,input,label'))return;const tr=e.target.closest('tr.sig');if(!tr)return;
