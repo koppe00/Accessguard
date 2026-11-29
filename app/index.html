@@ -464,6 +464,15 @@ fieldset.prep legend{padding:0 4px}
   </section>
 
   <section id="v-rapport" hidden class="report">
+    <div class="row" style="align-items:center">
+      <label class="small" for="repPeriod">Periode</label><select class="oordeel" id="repPeriod" style="max-width:340px"></select>
+      <button class="btn primary" id="btnRepHtml" type="button">Rapport downloaden</button>
+      <button class="btn" id="btnRepCsv" type="button">Signalen downloaden (CSV)</button>
+      <button class="btn" id="btnCopyMd">Kopieer rapport</button>
+      <button class="btn" id="btnCopyCsv">Kopieer signalen voor Excel</button>
+      <span class="toast" id="copyToast" role="status"></span>
+    </div>
+    <p class="small" id="repExportMsg" role="status"></p>
     <div class="card" id="reportCard"></div>
     <div class="card">
       <div class="head"><h3>Trend per afdeling per maand</h3></div>
@@ -474,15 +483,6 @@ fieldset.prep legend{padding:0 4px}
       <div class="tablebox" style="border:0" id="heatBox"></div>
       <p class="muted small">Hoe donkerder het vak, hoe meer opvallende inzages. Noodtoegang met een goede reden telt niet mee. Je ziet de laatste twaalf weken.</p>
     </div>
-    <div class="row">
-      <label class="small" for="repPeriod">Periode</label><select class="oordeel" id="repPeriod" style="max-width:340px"></select>
-      <button class="btn primary" id="btnRepHtml" type="button">Rapport downloaden</button>
-      <button class="btn" id="btnRepCsv" type="button">Signalen downloaden (CSV)</button>
-      <button class="btn" id="btnCopyMd">Kopieer rapport</button>
-      <button class="btn" id="btnCopyCsv">Kopieer signalen voor Excel</button>
-      <span class="toast" id="copyToast" role="status"></span>
-    </div>
-    <p class="small" id="repExportMsg" role="status"></p>
     <textarea class="copybox" id="copyFallback" hidden aria-label="Te kopiëren tekst"></textarea>
   </section>
 
@@ -1749,11 +1749,11 @@ function herstelFormHtml(px){return'<div class="hform" style="display:flex;flex-
 function renderHerstel(){
   const b=document.getElementById('herstelBox');if(!b)return;
   let h='';
-  if(herstelShow)h+='<div class="borg"><p class="small"><b>Je herstelcode. Hij wordt maar één keer getoond.</b></p><p class="mono" style="font-size:18px;letter-spacing:.04em;margin:8px 0" id="herstelCode">'+esc(herstelShow)+'</p>'+
+  if(herstelShow)h+='<div class="borg"><p class="small"><b>Je herstelcode. Hij wordt maar één keer getoond.</b></p><p class="mono" style="font-size:clamp(14px,4.3vw,18px);white-space:nowrap;overflow-x:auto;margin:8px 0" id="herstelCode">'+esc(herstelShow)+'</p>'+
     '<p class="small">Bewaar hem buiten AccessGuard, op een plek die alleen een paar mensen kennen. Bijvoorbeeld geprint in een gesloten envelop bij de FG, of in de wachtwoordkluis van de organisatie. Wie deze code heeft, kan de kluis openen.</p>'+
     '<div class="row"><button class="btn" type="button" id="btnHerstelCopy">Kopieer</button><button class="btn primary" type="button" id="btnHerstelOk">Ik heb hem veilig bewaard</button></div></div>';
   if(vaultLocked)h+='<p class="small">De kluis zit dicht: de wachtwoordzin past niet. Heb je een herstelcode? Dan kun je de kluis hier openen en een nieuwe wachtwoordzin kiezen.</p>'+herstelFormHtml('hsK');
-  else if(herstel)h+='<p class="small">Er is een herstelcode gemaakt op '+fmtD(herstel.at)+' door '+esc(reviewerName(herstel.by))+' (kenmerk '+esc(herstel.kenmerk)+'). Kwijt, of weet iemand hem die hem niet meer mag weten? Maak een nieuwe. De oude werkt dan niet meer.</p><div class="row"><button class="btn" type="button" id="btnHerstelMaak">Nieuwe herstelcode maken</button></div>';
+  else if(herstel&&!herstelShow)h+='<p class="small">Er is een herstelcode gemaakt op '+fmtD(herstel.at)+' door '+esc(reviewerName(herstel.by))+' (kenmerk '+esc(herstel.kenmerk)+'). Kwijt, of weet iemand hem die hem niet meer mag weten? Maak een nieuwe. De oude werkt dan niet meer.</p><div class="row"><button class="btn" type="button" id="btnHerstelMaak">Nieuwe herstelcode maken</button></div>';
   else h+='<p class="small">Ben je de wachtwoordzin kwijt, dan is de kluis niet meer te openen. Ook niet door de leverancier. Maak daarom een herstelcode en bewaar die op een veilige plek. Met de code open je de kluis en kies je een nieuwe wachtwoordzin.</p><div class="row"><button class="btn primary" type="button" id="btnHerstelMaak">Herstelcode maken</button></div>';
   b.innerHTML=h+'<p class="small" id="herstelMsg" role="status"></p>';
   const lb=document.getElementById('lockHerstel');if(lb){const rec=vaultLocked||vaultCipher;lb.hidden=!(rec&&rec.wrap&&rec.wrap.r)}
