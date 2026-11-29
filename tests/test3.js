@@ -15,7 +15,7 @@ const row0=$$('#sigBody tr.sig')[0];
 obs('Medewerker gepseudonimiseerd',/M·[0-9a-f]{6}/.test(row0.cells[3].textContent),row0.cells[3].textContent.trim());
 // verplichte toelichting
 const id=row0.dataset.id;change($('#o-'+id),'onterecht');await sleep(30);
-obs('Toelichting verplicht',$('#o-'+id).value===''&&/verplicht/.test(txt('#sigBody tr.detail')),'Oordeel teruggezet, melding getoond');
+obs('Toelichting verplicht',!(w.eval('reviews')[id]&&w.eval('reviews')[id].v)&&$('#o-'+id).value==='onterecht'&&/verplicht/.test(txt('#sigBody tr.detail'))&&$$('[data-commit="'+id+'"]').every(b=>b.disabled),'Keuze blijft staan, nog niet vastgelegd, knoppen uit tot er een toelichting is');
 input(d.querySelector('textarea[data-note="'+id+'"]'),'Geen zorgrelatie, navraag gedaan bij leidinggevende.');change($('#o-'+id),'onterecht');await sleep(30);
 const rv=w.eval('reviews')[id];obs('Beoordelaar vastgelegd',rv.by==='u_controleur'&&!!rv.at,JSON.stringify({v:rv.v,by:rv.by,at:!!rv.at}));
 obs('Vervolgblok',!!d.getElementById('f-fg-'+id),'Vervolgvelden zichtbaar in detail');

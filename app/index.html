@@ -5,7 +5,7 @@
    Bewust geen webfonts of andere externe bestanden: de pagina doet na laden geen enkel netwerkverzoek naar derden. */
 :root{
   --paper:#EEF2F1; --surface:#FFFFFF; --ink:#13272C; --muted:#56696E; --line:#D3DCDB;
-  --accent:#1B6B70; --accent-ink:#FFFFFF; --hoog:#B3262E; --midden:#A86200; --laag:#2F6797; --ok:#2F7A46;
+  --accent:#1B6B70; --accent-ink:#FFFFFF; --hoog:#B3262E; --midden:#8A5000; --laag:#2F6797; --ok:#25683A;
   --f-display:"Avenir Next Condensed","Bahnschrift","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   --f-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,Menlo,monospace;
@@ -226,13 +226,48 @@ fieldset.prep legend{padding:0 4px}
   .gloss{grid-template-columns:1fr}.gloss dd{margin-bottom:6px}
   table.sigtable{min-width:0}
   table.sigtable thead{display:none}
-  table.sigtable tr.sig{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px;border-bottom:1px solid var(--line)}
-  table.sigtable tr.sig td{border:0;padding:0}
-  table.sigtable tr.sig td:first-child{grid-row:span 2;border-left-width:0}
+  table.sigtable tr.sig{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"score what what" "score time time" "emp emp pat" "det det det" "oord oord oord";gap:6px 12px;padding:12px;border-bottom:1px solid var(--line)}
+  table.sigtable tr.sig td{border:0;padding:0;min-width:0}
+  table.sigtable tr.sig td:first-child{border-left-width:0}
+  table.sigtable td.c-score{grid-area:score}table.sigtable td.c-what{grid-area:what}table.sigtable td.c-time{grid-area:time}table.sigtable td.c-emp{grid-area:emp}table.sigtable td.c-pat{grid-area:pat}table.sigtable td.c-det{grid-area:det}table.sigtable td.c-oord{grid-area:oord}
+  table.sigtable td.c-oord select{width:100%;min-height:40px}
+  table.sigtable td.c-time::before,table.sigtable td.c-what::before{display:none!important}
   table.sigtable tr.sig td[data-l]::before{content:attr(data-l);display:block;font:500 11px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
   table.sigtable tr.sig.hoog{border-left:4px solid var(--hoog)}table.sigtable tr.sig.midden{border-left:4px solid var(--midden)}table.sigtable tr.sig.laag{border-left:4px solid var(--laag)}
   table.sigtable tr.detail td{display:block}
 }
+.dact{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);margin-bottom:12px}
+.dact textarea{width:100%;min-height:64px}
+.dact .chip em{font-style:normal;opacity:.6;margin-left:4px;font-size:11px}
+select.oordeel.pending{border-color:var(--midden);border-style:dashed}
+tr.sig.open td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+details.uxd{border:1px dashed var(--line);border-radius:8px;padding:8px 10px}details.uxd>summary{cursor:pointer}
+.toolbar{display:flex;flex-direction:column;gap:10px;margin:6px 0 10px}.toolbar .tools2,.toolbar .tools3{gap:12px;flex-wrap:wrap}
+@media (min-width:1100px){.toolbar{display:grid;grid-template-columns:auto 1fr;align-items:center}.toolbar .tools3{grid-column:1 / -1}}
+@media (max-width:640px){.chip{min-height:40px}.toolbar .tools2 input{max-width:none!important;flex:1}}
+.statusbar{align-items:center}
+body:has(#gate:not([hidden])) .statusbar,body:has(#lockScreen:not([hidden])) .statusbar{display:none}
+button.local{font:inherit;cursor:pointer;color:inherit}
+details.usermenu{position:relative}details.usermenu>summary{list-style:none;cursor:pointer}details.usermenu>summary::-webkit-details-marker{display:none}
+details.usermenu>summary::after{content:" ▾";color:var(--muted)}
+details .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+details.navmore{position:relative}details.navmore>summary{list-style:none;cursor:pointer;font:500 14px var(--f-body);color:var(--muted);padding:10px 14px;border-bottom:2px solid transparent;white-space:nowrap}
+details.navmore>summary::-webkit-details-marker{display:none}details.navmore>summary::after{content:" ▾"}
+details.navmore.cur>summary{color:var(--ink);border-bottom-color:var(--accent)}
+details.navmore .menu{left:0;right:auto}details.navmore .menu button{text-align:left;border-bottom:0;padding:8px 10px;border-radius:6px}
+details.navmore .menu button[aria-current="page"]{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--ink)}
+nav.steps{overflow:visible}
+@media (max-width:640px){nav.steps{flex-wrap:wrap}nav.steps button,details.navmore>summary{padding:8px 10px}header.top .brand h1{font-size:22px}}
+.savewarn{border:1px solid var(--midden);background:color-mix(in srgb,var(--midden) 9%,var(--surface));border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.nextstep{border-color:var(--accent);border-width:2px}.nextstep h2{margin:4px 0 6px}.eyebrow{text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-family:var(--f-mono)}
+ol.mstep{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}ol.mstep li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ol.mstep .n{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px}ol.mstep li.ok .n{background:var(--ok);border-color:var(--ok);color:#fff}ol.mstep li.cur .n{border-color:var(--accent);color:var(--accent);font-weight:600}
+.mgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:6px}@media (max-width:640px){.mgrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.mcell{border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;gap:2px;font-size:12px}.mcell b{font-weight:600}.mcell.ok{border-color:var(--ok)}.mcell.ok span{color:var(--ok)}.mcell.miss{border-color:var(--midden);border-style:dashed}.mcell.miss span{color:var(--midden)}.mcell.pre{color:var(--muted);border-style:dotted}.mcell.pre b{font-weight:500}
+.zkgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-width:520px;margin:10px 0}
+.nextstep.card{display:flex;flex-direction:column;gap:4px}ul.checks li{align-items:flex-start}ul.checks li .linkbtn{margin-left:auto;white-space:nowrap}
+#ovBox{display:flex;flex-direction:column;gap:14px}
+@media (max-width:640px){#v-signalen .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#v-signalen .tile{padding:8px}#v-signalen .tile b{font-size:20px}#v-signalen .tile span{font-size:11.5px}#v-signalen .tile:first-child{grid-column:1/-1}#v-signalen .tile:first-child b{font-size:15px}.demo-note{font-size:12.5px}}
 .devbanner{font-size:13.5px;padding:10px 14px;border:1px solid var(--midden);border-radius:8px;background:color-mix(in srgb,var(--midden) 8%,var(--surface));max-width:none}
 .seg{display:flex;gap:4px}
 #pocBox .seg{flex-wrap:wrap}
@@ -247,17 +282,16 @@ fieldset.prep legend{padding:0 4px}
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <a class="sitelink" data-site href="https://koppe00.github.io/Accessguard/">← Naar de website van Klinq</a>
+      <a class="sitelink" data-site href="https://koppe00.github.io/Accessguard/">← Klinq</a>
       <h1>AccessGuard</h1>
-      <small>Controle op wie welk dossier heeft bekeken, volgens NEN 7513</small>
     </div>
-    <div class="pills">
-      <div class="local"><i aria-hidden="true"></i><button class="linkbtn" style="color:inherit" data-goto="veiligheid" id="localPill">Gegevens blijven op dit apparaat</button></div>
-      <div class="local" id="keyPill"><i aria-hidden="true" class="warn"></i>Controlecode <span class="mono" id="fpTop">…</span></div>
-      <div class="local" id="vaultPill"><i aria-hidden="true" class="warn"></i><span id="vaultTop">Opslag verbinden…</span></div>
-      <button class="btn" id="btnLock" type="button">Vergrendel</button>
-      <button class="local itpill" id="itPill" type="button" hidden><i aria-hidden="true" class="warn"></i>Inloggen met werkaccount: wacht op IT-beheerder</button>
-      <div class="local userpill" id="userPill" hidden><span id="userName"></span><button class="linkbtn" id="btnLogout" type="button">Uitloggen</button></div>
+    <div class="pills statusbar">
+      <button class="local" type="button" data-goto="veiligheid" title="Gegevens blijven op dit apparaat. De browser blokkeert verbindingen naar buiten."><i aria-hidden="true"></i><span id="localPill">Gegevens blijven hier</span></button>
+      <button class="local" type="button" data-goto="sleutel" id="vaultPill"><i aria-hidden="true" class="warn"></i><span id="vaultTop">Kluis verbinden…</span></button>
+      <span id="keyPill" hidden><i class="warn"></i><span id="fpTop">…</span></span>
+      <button class="local itpill" id="itPill" type="button" hidden><i aria-hidden="true" class="warn"></i>Wacht op IT-beheerder</button>
+      <details class="usermenu" id="userPill" hidden><summary class="local"><span id="userName"></span></summary>
+        <div class="menu"><button class="btn" id="btnLock" type="button">Vergrendelen</button><button class="btn" id="btnLogout" type="button">Uitloggen</button></div></details>
     </div>
   </header>
 
@@ -280,19 +314,22 @@ fieldset.prep legend{padding:0 4px}
   <p class="demo-note"><span id="dataNote">Voorbeeldgegevens worden geladen.</span> <button class="linkbtn" data-goto="veiligheid">Hoe blijven de gegevens veilig?</button></p>
 
   <nav class="steps" aria-label="Onderdelen">
-    <button data-view="poc" id="navPoc">Proefperiode</button>
+    <button data-view="overzicht">Overzicht</button>
     <button data-view="signalen">Signalen</button>
     <button data-view="rapport">Rapport</button>
-    <span class="navsep" aria-hidden="true"></span>
     <button data-view="assistent">Bron koppelen</button>
-    <button data-view="bronnen">Bestanden</button>
-    <button data-view="controles">Instellingen</button>
-    <button data-view="sleutel">Sleutel en opslag</button>
-    <button data-view="team">Team</button>
-    <button data-view="abonnement">Abonnement</button>
-    <button data-view="inrichting">Inrichting</button>
-    <button data-view="veiligheid">Veiligheid</button>
-    <button data-view="meldingen" id="navMeld" hidden>Meldingen</button>
+    <button data-view="opzoeken">Opzoeken</button>
+    <button data-view="poc" id="navPoc">Proefperiode</button>
+    <details class="navmore" id="navMore"><summary>Beheer</summary><div class="menu">
+      <button data-view="controles">Instellingen</button>
+      <button data-view="sleutel">Sleutel en opslag</button>
+      <button data-view="team">Team</button>
+      <button data-view="abonnement">Abonnement</button>
+      <button data-view="inrichting">Inrichting</button>
+      <button data-view="veiligheid">Veiligheid</button>
+      <button data-view="bronnen">Losse bestanden (gevorderd)</button>
+      <button data-view="meldingen" id="navMeld" hidden>Meldingen</button>
+    </div></details>
   </nav>
 
   <section id="v-team" hidden style="display:flex;flex-direction:column;gap:14px">
@@ -312,6 +349,8 @@ fieldset.prep legend{padding:0 4px}
     <div id="setupBox" style="display:flex;flex-direction:column;gap:14px"></div>
   </section>
 
+  <section id="v-overzicht" hidden style="display:flex;flex-direction:column;gap:16px"><div id="ovBox"></div></section>
+  <section id="v-opzoeken" hidden style="display:flex;flex-direction:column;gap:16px"><div id="zkBox"></div></section>
   <section id="v-assistent" hidden style="display:flex;flex-direction:column;gap:18px">
     <p class="demo-note" id="pocBack" hidden>Je koppelt de gegevens van je proefperiode. Na het goedkeuren ga je vanzelf terug. <button class="linkbtn" data-goto="poc">Terug naar de proefperiode</button></p>
     <div class="prose">
@@ -321,16 +360,20 @@ fieldset.prep legend{padding:0 4px}
     </div>
 
     <div class="card">
-      <div class="head"><h3>Stap 1. Kies de bron</h3><span class="tag">oefenbestanden</span></div>
+      <div class="head"><h3>Stap 1. Kies de bestanden</h3></div>
+      <p class="small">Kies de exportbestanden, of de map waarin ze staan. Ze worden in deze browser gelezen, niet geüpload.</p>
+      <div class="row"><label class="btn primary" for="ownFiles" style="cursor:pointer">Bestanden kiezen</label><span id="dirBox" class="row" style="gap:8px"></span></div>
+      <p class="small" id="dirMsg" role="status"></p>
+      <details class="howto"><summary>Of oefen eerst met verzonnen bestanden</summary>
       <div class="scn" id="scnList">
         <button class="scnbtn" data-scn="A" type="button"><b>Ziekenhuis-EPD</b><span>Nederlandse export. Bevat systeemaccounts, medewerkers zonder EPD-inlognaam en afdelingscodes.</span></button>
         <button class="scnbtn" data-scn="B" type="button"><b>Ziekenhuis-EPD, Engelstalig</b><span>Engelse tabellen. Bevat een systeemaccount, automatisch geopende dossiers en afdelingsnamen die niet overeenkomen.</span></button>
         <button class="scnbtn" data-scn="C" type="button"><b>Zorgdossier ouderenzorg (ECD)</b><span>Export per locatie. Bevat tijden in een computerformaat, regels zonder cliënt en verblijf zonder einddatum.</span></button>
       </div>
       <p class="small muted">Deze oefenbestanden zijn verzonnen. Ze lijken niet op de bestanden van een echte leverancier.</p>
-      <p class="small">Of open je eigen exportbestanden van deze computer (meerdere tegelijk kan). Ze worden in deze browser gelezen, niet geüpload.</p>
-      <div class="row"><label class="btn" for="ownFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="ownFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"><span id="dirBox" class="row" style="gap:8px"></span></div>
-      <p class="small" id="dirMsg" role="status"></p>
+      <div class="row"><label class="small" for="demoDays">Of laad voorbeelduitkomsten:</label><select id="demoDays" class="inp" style="width:auto"><option value="30">30 dagen (ongeveer 20.000 inzages)</option><option value="365">12 maanden (ongeveer 115.000 inzages)</option></select><button class="btn" id="btnDemo" type="button">Voorbeeldgegevens laden</button><span class="busy" id="demoMsg"></span></div>
+      </details>
+      <div hidden><input type="file" id="ownFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"></div>
       <div id="srcOverview"></div>
     </div>
 
@@ -348,9 +391,9 @@ fieldset.prep legend{padding:0 4px}
       <ol class="feed" id="feed"></ol>
       <form novalidate class="askbox" id="askBox" hidden></form>
       <div class="agenttext" id="agentText" hidden></div>
-      <details><summary class="muted small" style="cursor:pointer">Wat kreeg de assistent te zien?</summary>
+      <details><summary class="muted small" style="cursor:pointer">Wat heeft AccessGuard bekeken?</summary>
         <p class="small muted" style="margin:8px 0">Hieronder staat alle tekst die naar het AI-model is gegaan. Dat zijn de opdracht, de beschrijving van de bestanden en de uitkomst van elke test.</p>
-        <pre class="seen" id="seen">Nog niets verstuurd.</pre></details>
+        <pre tabindex="0" class="seen" id="seen">Nog niets verstuurd.</pre></details>
     </div>
 
     <div class="card" id="paspoortCard">
@@ -360,19 +403,6 @@ fieldset.prep legend{padding:0 4px}
   </section>
 
   <section id="v-bronnen" hidden>
-    <div class="card">
-      <div class="head"><h3>Voorbeeldgegevens</h3><span class="tag">verzonnen ziekenhuis, 140 medewerkers</span></div>
-      <div class="row">
-        <label class="small" for="demoDays">Periode</label>
-        <select id="demoDays" class="inp" style="width:auto">
-          <option value="30">30 dagen (ongeveer 20.000 inzages)</option>
-          <option value="365">12 maanden (ongeveer 115.000 inzages)</option>
-        </select>
-        <button class="btn" id="btnDemo">Voorbeeldgegevens laden</button>
-        <span class="busy" id="demoMsg"></span>
-      </div>
-      <p class="muted small">Het rekenwerk gebeurt op de achtergrond in je browser. Ook een heel jaar aan gegevens houdt de pagina niet op.</p>
-    </div>
     <p class="muted" style="max-width:72ch">Hier koppel je losse exportbestanden met de hand. Makkelijker is <button class="linkbtn" data-goto="assistent">Bron koppelen</button>. AccessGuard herkent de kolommen aan de naam en aan de inhoud. Controleer of de koppeling klopt.</p>
     <div class="grid" id="sources"></div>
   </section>
@@ -409,6 +439,7 @@ fieldset.prep legend{padding:0 4px}
   </section>
 
   <section id="v-signalen" hidden>
+    <div class="savewarn-slot"></div>
     <div class="tiles" id="tiles"></div>
     <p class="devbanner" id="devBanner" hidden></p>
     <details class="howto" id="howto"><summary>Zo werkt het</summary>
@@ -418,9 +449,13 @@ fieldset.prep legend{padding:0 4px}
         <li><b>Rond af.</b> Is iets niet in orde? Leg vast wat er is gedaan, bijvoorbeeld melden bij de FG. Daarna zet je het op afgehandeld.</li>
       </ol>
     </details>
-    <div class="row between">
-      <div class="chips" id="chips"></div>
-      <div class="row" style="gap:14px">
+    <div class="toolbar">
+      <div class="chips" id="chips" role="group" aria-label="Welke signalen"></div>
+      <div class="row tools2">
+        <label class="row small" style="gap:6px" for="soortSel">Soort<select id="soortSel" class="oordeel" style="max-width:260px"></select></label>
+        <input type="search" id="zoekInp" class="inp" placeholder="Zoek: code, functie, afdeling" aria-label="Zoek in signalen" style="max-width:240px">
+      </div>
+      <div class="row tools3">
         <div class="seg" role="group" aria-label="Weergave"><button class="chip" id="modeSig" type="button" aria-pressed="true">Per signaal</button><button class="chip" id="modeEmp" type="button" aria-pressed="false">Per medewerker</button></div>
         <label class="row small" style="gap:6px" for="sortSel">Sorteer op
           <select id="sortSel" class="oordeel"><option value="score">Risico</option><option value="datum">Datum</option></select></label>
@@ -507,7 +542,7 @@ fieldset.prep legend{padding:0 4px}
     <div class="card">
       <div class="head"><h3>Dit krijgt de opslag te zien</h3><span class="tag" id="vaultMeta"></span></div>
       <p class="small" id="vaultStatus">Opslag verbinden…</p>
-      <div class="cipher" id="cipher">Nog niets opgeslagen.</div>
+      <div class="cipher" id="cipher" tabindex="0">Nog niets opgeslagen.</div>
       <p class="small muted">Dit is alles wat er wordt bewaard. Er staan geen leesbare nummers, namen of oordelen in.</p>
     </div>
     <div class="card">
@@ -989,6 +1024,7 @@ function apply(k,map){
 function vague(r){r=String(r||'').trim().toLowerCase();return r.length<8||['x','.','-','test','nvt','n.v.t.','geen'].includes(r)}
 
 function run(cfg){
+  const fd=t=>{const d=new Date(t).toISOString();return d.slice(8,10)+'-'+d.slice(5,7)+'-'+d.slice(0,4)};
   const {inzages,contacten,patienten,medewerkers,autorisaties}=D;
   const emp=new Map(medewerkers.map(m=>[m.gebruiker,m])), pat=new Map(patienten.map(p=>[p.patient,p]));
   const empByPat=new Map();medewerkers.forEach(m=>{if(m.patient)empByPat.set(m.patient,m)});
@@ -1015,7 +1051,7 @@ function run(cfg){
     const mo=MK(t);{const a=m?m.afdeling:'(onbekend)',pm=PM[mo]||(PM[mo]={});pm[a]=(pm[a]||0)+1}
     if(m){const mk=i.gebruiker+'|'+mo;let u=monthU.get(mk);if(!u)monthU.set(mk,u=new Set());u.add(p)}
     if(!m){add('R0',i,'Staat niet in de personeelslijst'+(i.bron?' · bron: '+i.bron:''));continue}
-    if(m.uit_dienst_datum&&t>m.uit_dienst_datum){add('R7',i,m.uit_dienst_datum<=1?'Niet meer actief volgens de personeelsadministratie':'Uit dienst sinds '+new Date(m.uit_dienst_datum).toISOString().slice(0,10));continue}
+    if(m.uit_dienst_datum&&t>m.uit_dienst_datum){add('R7',i,m.uit_dienst_datum<=1?'Niet meer actief volgens de personeelsadministratie':'Uit dienst sinds '+fd(m.uit_dienst_datum));continue}
     if(m.patient&&m.patient===p){add('R2',i,'Eigen patiëntnummer');continue}
     if(i.btg){if(vague(i.btg_reden))add('R5',i,String(i.btg_reden||'').trim()?'Opgegeven reden: “'+i.btg_reden+'”':'Geen reden opgegeven');else add('R5b',i,'Opgegeven reden: “'+i.btg_reden+'”');continue}
     if(rel(m,p,t))continue;
@@ -1036,7 +1072,6 @@ function run(cfg){
   const rolesBy=new Map();autorisaties.forEach(a=>{if(!rolesBy.has(a.gebruiker))rolesBy.set(a.gebruiker,[]);rolesBy.get(a.gebruiker).push(a.rol)});
   const KNOWN=new Set(Object.values(MATRIX).flat()),normKnown=autorisaties.some(x=>KNOWN.has(x.rol));
   const auth=(rule,g,detail)=>{if(!RL[rule])return;const ak=rule+'|'+g+'|'+monthKey(to);G.set(ak,{key:ak,rule,gebruiker:g,patient:'',first:null,last:null,count:1,off:false,detail,hits:[]})};
-  const fd=t=>new Date(t).toISOString().slice(0,10);
   rolesBy.forEach((roles,g)=>{
     const m=emp.get(g);
     if(!m){auth('A2',g,'Staat niet in de personeelslijst. Rechten: '+roles.join(', '));return}
@@ -1316,6 +1351,20 @@ function retarget(rc){const r=JSON.parse(JSON.stringify(rc)),used=new Set();
     if(fits(x.tabel)&&!used.has(x.tabel)){used.add(x.tabel);continue}
     const cand=Object.keys(SRC).filter(n=>!used.has(n)&&fits(n)).sort((a,b)=>SRC[b].rows.length-SRC[a].rows.length);if(cand.length){x.tabel=cand[0];used.add(cand[0])}}
   return r}
+/* Opzoeken: alle inzages van één patiënt of één medewerker in de ingelezen gegevens. */
+function zoek(p){
+  const {inzages,contacten,medewerkers}=D;const emp=new Map(medewerkers.map(m=>[m.gebruiker,m]));const mode=p.mode;
+  const vars=v=>{const o=[v,v.toUpperCase()];for(const k of Object.keys(KN))o.push(KN[k](v));return[...new Set(o)]};
+  const keys=new Set(mode==='patient'?inzages.map(i=>i.patient):inzages.map(i=>i.gebruiker));let key=null;for(const v of vars(String(p.q).trim()))if(keys.has(v)){key=v;break}
+  if(!key&&mode==='gebruiker'){const q=String(p.q).trim().toLowerCase();const m=medewerkers.find(m=>(m.naam||'').toLowerCase()===q);if(m)key=m.gebruiker}
+  if(!key)return{key:null,rows:[],total:0,emp:{},hint:mode==='patient'?'Controleer het nummer. Zijn de patiëntnummers als code aangeleverd, zoek dan met de code zoals in het bronbestand':'Controleer de inlognaam of het personeelsnummer'};
+  const conBy=new Map();for(const c of contacten){let a=conBy.get(c.patient);if(!a)conBy.set(c.patient,a=[]);a.push(c)}
+  const W=30*DAY,rel=(m,pt,t)=>{const a=conBy.get(pt);if(!a||!m)return false;for(const c of a)if(t>=c.datum-W&&t<=(c.datum_tot||c.datum)+W&&c.afdeling===m.afdeling)return true;return false};
+  const hits=inzages.filter(i=>mode==='patient'?i.patient===key:i.gebruiker===key).sort((a,b)=>b.tijdstip-a.tijdstip);
+  const rows=hits.slice(0,2000).map(i=>{const m=emp.get(i.gebruiker);return{t:i.tijdstip,g:i.gebruiker,p:i.patient,pc:fnv(i.patient).slice(0,8),btg:!!i.btg,rel:rel(m,i.patient,i.tijdstip)}});
+  const E={};rows.forEach(r=>{const m=emp.get(r.g);if(m&&!E[r.g])E[r.g]={naam:m.naam,functie:m.functie,afdeling:m.afdeling}});
+  return{key,rows,total:hits.length,emp:E};
+}
 function libMatch(){
   const cur=new Set(libFingerprint(SRC));let best=null;
   for(const e of LIB){const s=new Set(e.fp);const inter=[...s].filter(x=>cur.has(x)).length;const score=inter/new Set([...s,...cur]).size;if(!best||score>best.score||(score===best.score&&(e.at||0)>(best.entry.at||0)))best={score,entry:e}}
@@ -1529,6 +1578,7 @@ self.onmessage=async e=>{
     else if(type==='validate'){res=validateSpec(p.spec)}
     else if(type==='dry'){const t=performance.now();res=dryRun(p.recept);res.ms=Math.round(performance.now()-t)}
     else if(type==='approve'){const {D:D2}=transform(p.recept);D=D2;META={};for(const k in D)META[k]={src:'assistent',name:p.recept.naam||'Recept',rows:D[k].length};const le={naam:p.recept.naam||'Recept',herkomst:'goedgekeurd door '+(p.door||'functioneel beheer')+' op '+new Date().toISOString().slice(0,10),fp:[...new Set(libFingerprint(SRC))],recept:p.recept,at:Date.now()};LIB.push(le);res={meta:META,lib:le}}
+    else if(type==='zoek'){res=zoek(p)}
     else if(type==='lib_add'){for(const it of p.items||[]){if(it&&it.recept&&!LIB.some(x=>x.naam===it.naam&&x.at===it.at))LIB.push(it)}res={n:LIB.length}}
     else if(type==='leak'){res=leakCheck(p.text,p.allow)}
     else if(type==='lib'){res=libMatch()}
@@ -1542,7 +1592,7 @@ self.onmessage=async e=>{
 
 <script>
 const DAY=864e5;
-const APP_VERSIE='2026.11.29';
+const APP_VERSIE='2026.11.29.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtD=t=>{if(t==null||isNaN(t))return'—';return new Date(t).toLocaleDateString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'})};
@@ -1846,14 +1896,14 @@ async function vaultExport(){
   const rec=await encryptReviews();const full=Object.assign({},rec,{ct:rec.ct+(rec._rest||[]).join(''),delen:1,soort:'accessguard-kluis',org:org&&org.naam||''});delete full._rest;
   const r=await saveFile('accessguard-kluis-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(full),'application/json');
   m.textContent=r==='ok'?'Kluisbestand aangeboden om op te slaan. Het is versleuteld: zonder de wachtwoordzin is het niet te lezen.':r==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet in deze weergave.';
-  if(r==='ok')log('Kluisbestand opgeslagen','versleuteld, '+nf(Math.round(full.ct.length*3/4))+' bytes');
+  if(r==='ok'){log('Kluisbestand opgeslagen','versleuteld, '+nf(Math.round(full.ct.length*3/4))+' bytes');localDirty=false;savedSig=workSig();renderSaveWarn();if(currentView==='overzicht')renderOverzicht()}
 }
 async function vaultImport(file){
   const m=$('#vaultFileMsg');if(!aesKey){m.textContent='Stel eerst de wachtwoordzin in.';return}
   try{const rec=JSON.parse(await file.text());if(!rec||!rec.ct||!rec.iv)throw new Error('Dit is geen kluisbestand van AccessGuard.');
     const r1=Object.assign({},rec,{delen:1});let obj;try{obj=await tryDecrypt(r1)}catch(_){throw new Error('Deze wachtwoordzin past niet bij dit kluisbestand.')}
     if(!dkRaw&&r1._dk){dkRaw=r1._dk;if(!herstelWrap&&rec.wrap&&rec.wrap.r)herstelWrap=rec.wrap.r}
-    const n=await vaultRestore(obj);renderHerstel();m.textContent='Kluisbestand geopend: '+n+' oordelen, '+(obj.recepten||[]).length+' koppelingen, '+Object.keys(obj.archief||{}).length+' openstaande signalen en '+Object.keys(obj.maanden||{}).length+' maanden.';
+    const n=await vaultRestore(obj);savedSig=workSig();localDirty=false;renderSaveWarn();renderHerstel();m.textContent='Kluisbestand geopend: '+n+' oordelen, '+(obj.recepten||[]).length+' koppelingen, '+Object.keys(obj.archief||{}).length+' openstaande signalen en '+Object.keys(obj.maanden||{}).length+' maanden.';
     log('Kluisbestand geopend',file.name);scheduleSave();await resolveNames();renderAll();renderUitz()}
   catch(e){m.textContent=e.message}
 }
@@ -1965,18 +2015,99 @@ async function dirLink(again){const m=$('#dirMsg');
     if(h){const p=await h.requestPermission({mode:'read'});if(p!=='granted'){m.textContent='Geen toestemming om de map te lezen.';return}}
     else{h=await window.showDirectoryPicker({id:'accessguard-export',mode:'read'});await idbSet('export',h)}
     log('Exportmap gekoppeld',h.name+' · alleen lezen, op deze computer');renderDirBox();await loadFromList(await walkDir(h,h.name+'/',0,[]),'Map '+h.name)}
-  catch(e){if(e&&e.name==='AbortError')return;m.textContent='Map onthouden lukt hier niet ('+(e&&e.name||'onbekend')+'). Gebruik "Map kiezen"; dat werkt overal, maar vraagt elke keer opnieuw.'}}
+  catch(e){if(e&&e.name==='AbortError')return;if(!again){const i=document.getElementById('ownDir');if(i){i.click();return}}m.textContent='Map onthouden lukt hier niet. Kies de map elke maand opnieuw.'}}
 async function renderDirBox(){const b=document.getElementById('dirBox');if(!b)return;const fsa=typeof window.showDirectoryPicker==='function';let h=null;if(fsa)h=await idbGet('export');
-  b.innerHTML='<label class="btn" for="ownDir" style="cursor:pointer">Map kiezen</label><input type="file" id="ownDir" webkitdirectory multiple style="position:absolute;left:-9999px">'+
-    (fsa?'<button class="btn" type="button" id="btnDirLink">Exportmap koppelen en onthouden</button>':'')+(h?'<button class="btn primary" type="button" id="btnDirAgain">Nieuwste uit map "'+esc(h.name)+'" inlezen</button>':'');
+  b.innerHTML=(h?'<button class="btn primary" type="button" id="btnDirAgain">Nieuwste uit "'+esc(h.name)+'"</button>':'')+(fsa?'<button class="btn" type="button" id="btnDirLink" title="Kiest de map en onthoudt hem voor volgende maand. Werkt in Chrome en Edge.">Map kiezen</button>':'<label class="btn" for="ownDir" style="cursor:pointer">Map kiezen</label>')+'<input type="file" id="ownDir" aria-label="Map kiezen" webkitdirectory multiple style="position:absolute;left:-9999px">';
   const i=document.getElementById('ownDir');i.addEventListener('change',async e=>{const fl=[...e.target.files];e.target.value='';if(!fl.length)return;const root=(fl[0].webkitRelativePath||'').split('/')[0]||'map';await loadFromList(fl.map(f=>({path:f.webkitRelativePath||f.name,file:f})),'Map '+root)});
   const l=document.getElementById('btnDirLink');if(l)l.addEventListener('click',()=>dirLink(false));const a=document.getElementById('btnDirAgain');if(a)a.addEventListener('click',()=>dirLink(true));
 }
 
+
+/* ---------- Overzicht: waar sta je deze maand en wat is de volgende stap ---------- */
+let localDirty=false,savedSig='0|2|0|0';
+const workSig=()=>Object.keys(reviews).length+'|'+JSON.stringify(reviews).length+'|'+uitz.length+'|'+recepten.length;
+function rapportGemaakt(){const t0=stats.from||0;return logbook.some(x=>/^Rapport (gedownload|gekopieerd)$/.test(x.a)&&x.t>=(dataReadyAtWall||0))}
+let dataReadyAtWall=0;
+function saveWarnHtml(){if(!localDirty)return'';return'<div class="savewarn" role="status"><b>Je oordelen staan alleen in dit tabblad.</b> Sluit je het tabblad, dan zijn ze weg. Sla de kluis op als bestand op je computer; volgende keer open je hem weer. <button class="btn primary" type="button" data-savevault>Kluis nu opslaan</button></div>'}
+function renderSaveWarn(){document.querySelectorAll('.savewarn-slot').forEach(el=>el.innerHTML=saveWarnHtml());const vt=$('#vaultTop');if(vt&&vaultState==='none')vt.textContent=localDirty?'Kluis: niet opgeslagen':'Kluis: alleen dit tabblad'}
+function renderOverzicht(){
+  const b=document.getElementById('ovBox');if(!b)return;
+  if(!stats.from){b.innerHTML='<p class="busy">Gegevens laden…</p>';return}
+  const real=realSource(),act=signals.filter(s=>!s.uitz),open=act.filter(s=>!reviewed(s)),hoog=open.filter(s=>s.sev==='hoog'),fol=act.filter(needsFollow),vorig=act.filter(s=>s.vorig&&isOpenId(s.id)),rap=rapportGemaakt();
+  const per=fmtD(stats.from)+' – '+fmtD(stats.to),mins=Math.max(1,Math.round(open.length*1.5));
+  const tijd=mins<60?'ongeveer '+mins+' minuten':'ongeveer '+(Math.round(mins/30)/2).toLocaleString('nl-NL')+' uur';
+  let next;
+  if(open.length)next={t:'Beoordeel '+open.length+' signa'+(open.length===1?'al':'len'),d:(hoog.length?'Begin met de '+hoog.length+' met hoog risico. ':'')+'Schatting: '+tijd+', uitgaande van anderhalve minuut per signaal.',b:'Begin met beoordelen',go:'sig-open'};
+  else if(fol.length)next={t:'Rond '+fol.length+' signa'+(fol.length===1?'al':'len')+' af',d:'Deze zijn niet in orde of nog uit te zoeken. Leg vast wat er is gedaan.',b:'Naar afhandelen',go:'sig-vervolg'};
+  else if(!rap)next={t:'Maak het rapport',d:'Alles is beoordeeld en afgehandeld. Download het rapport voor bestuur en FG.',b:'Naar het rapport',go:'rapport'};
+  else next={t:'Klaar voor deze periode',d:'Volgende maand lees je de nieuwe bestanden in. Open signalen gaan vanzelf mee.',b:'Bestanden inlezen',go:'assistent'};
+  if(!real)next.d+=' Dit zijn voorbeeldgegevens: oefen hier, en lees daarna jullie eigen bestanden in.';
+  const st=(ok,cur)=>ok?'<span class="res ok">klaar</span>':cur?'<span class="res wait">nu</span>':'<span class="res wait">straks</span>';
+  const s1=true,s2=!open.length,s3=s2&&!fol.length,s4=s3&&rap;
+  const steps=[['Bestanden inlezen',real?activeSource.naam+' · '+per:'Voorbeeldgegevens om te oefenen · '+per,s1,!s1,'assistent'],
+    ['Signalen beoordelen',(act.length-open.length)+' van '+act.length+' beoordeeld',s2,s1&&!s2,'sig-open'],
+    ['Afhandelen',fol.length?fol.length+' nog af te ronden':'Niets open',s3,s2&&!s3,'sig-vervolg'],
+    ['Rapport maken',rap?'Gemaakt':'Nog niet gemaakt',s4,s3&&!s4,'rapport']];
+  // maanden
+  const M=real?maanden:(()=>{const o={};Object.keys(stats.perMaand||{}).forEach(k=>o[k]={});return o})(),now=stats.to||Date.now(),ms=[];
+  for(let k=11;k>=0;k--){const d=new Date(now);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-k);ms.push(d.toISOString().slice(0,7))}
+  const first=Object.keys(M).sort()[0]||ms[ms.length-1];
+  b.innerHTML='<div class="savewarn-slot">'+saveWarnHtml()+'</div>'+
+    '<div class="card nextstep"><span class="eyebrow small">Volgende stap</span><h2>'+esc(next.t)+'</h2><p>'+esc(next.d)+'</p><div class="row"><button class="btn primary" type="button" data-ovgo="'+next.go+'">'+esc(next.b)+'</button>'+(!real?'<button class="btn" type="button" data-ovgo="assistent">Eigen bestanden inlezen</button>':'')+(vorig.length?'<button class="btn" type="button" data-ovgo="sig-vorig">'+vorig.length+' open uit eerdere maanden</button>':'')+'</div></div>'+
+    '<div class="card"><div class="head"><h3>Deze maand</h3><span class="tag">'+esc(per)+'</span></div><ol class="mstep">'+steps.map(([t,d,ok,cur,go],i)=>'<li class="'+(ok?'ok':cur?'cur':'')+'"><span class="n">'+(i+1)+'</span><div><b>'+esc(t)+'</b> '+st(ok,cur)+'<br><span class="small muted">'+esc(d)+'</span></div><button class="linkbtn small" type="button" data-ovgo="'+go+'">Openen</button></li>').join('')+'</ol></div>'+
+    '<div class="card"><div class="head"><h3>Welke maanden zijn gecontroleerd?</h3></div><div class="mgrid">'+ms.map(mk=>{const ok=!!M[mk],before=mk<first;return'<span class="mcell '+(ok?'ok':before?'pre':'miss')+'" title="'+esc(mkLabel(mk))+(ok?': gecontroleerd':before?': voor de start':': ontbreekt')+'"><b>'+esc(MAAND[+mk.slice(5,7)-1].slice(0,3))+'</b><span>'+(ok?'✓':before?'·':'ontbreekt')+'</span></span>'}).join('')+'</div><p class="small muted">'+(real?'Bijgehouden in de kluis. Een maand telt als gecontroleerd zodra de bestanden van die maand zijn ingelezen.':'Voorbeeld op basis van de voorbeeldgegevens.')+'</p></div>'+
+    '<div class="tiles">'+'<div class="tile"><b>'+nf(stats.inzages||0)+'</b><span>inzages, allemaal gecontroleerd</span></div><div class="tile hoog"><b>'+hoog.length+'</b><span>hoog risico, nog te bekijken</span></div><div class="tile"><b>'+open.length+'</b><span>nog te bekijken</span></div><div class="tile"><b>'+fol.length+'</b><span>nog af te handelen</span></div></div>';
+}
+function ovGo(g){if(g.startsWith('sig-')){filter={'sig-open':'open','sig-vervolg':'vervolg','sig-vorig':'vorig'}[g];soort='';zoekQ='';const zi=$('#zoekInp');if(zi)zi.value='';empFilter=null;viewMode='signaal';sortBy='score';
+  const v=signals.filter(matchF).sort((a,b)=>b.score-a.score);openId=g==='sig-open'&&v[0]?v[0].id:null;location.hash='signalen';show();renderChips();renderTable();if(openId){const r=document.querySelector('tr.sig[data-id="'+openId+'"]');r&&r.focus()}return}
+  location.hash=g;show()}
+
+/* ---------- Opzoeken: een patiënt of een medewerker, met doelbinding ---------- */
+let ZK={mode:'patient',res:null,err:'',reden:'',note:'',q:''};
+function renderOpzoeken(){
+  const b=document.getElementById('zkBox');if(!b)return;const R=ZK.res;
+  b.innerHTML='<div class="prose"><h2>Opzoeken</h2><p class="lead">Wie heeft het dossier van een patiënt ingezien? Of: welke dossiers heeft een medewerker geopend? Je zoekt in de bestanden die nu zijn ingelezen ('+esc(stats.from?fmtD(stats.from)+' – '+fmtD(stats.to):'nog niets ingelezen')+').</p></div>'+
+  '<form class="card" id="zkForm" novalidate><div class="seg" role="group" aria-label="Wat zoek je"><button type="button" class="chip" data-zkm="patient" aria-pressed="'+(ZK.mode==='patient')+'">Patiënt</button><button type="button" class="chip" data-zkm="gebruiker" aria-pressed="'+(ZK.mode==='gebruiker')+'">Medewerker</button></div>'+
+  '<div class="zkgrid"><label class="small" for="zkQ">'+(ZK.mode==='patient'?'Patiëntnummer zoals in het EPD, of de code (P·…)':'Inlognaam, personeelsnummer of de code (M·…)')+'</label><input class="inp" id="zkQ" autocomplete="off" value="'+esc(ZK.q)+'">'+
+  '<label class="small" for="zkReden">Waarom zoek je dit op?</label><select class="oordeel" id="zkReden"><option value="">Kies een reden</option>'+['Verzoek van de patiënt','Klacht of melding','Onderzoek van een signaal','Verzoek van de FG','Anders'].map(x=>'<option'+(ZK.reden===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'+
+  '<label class="small" for="zkNote">Toelichting (minstens vijf tekens)</label><input class="inp" id="zkNote" value="'+esc(ZK.note)+'" placeholder="Bijvoorbeeld: brief van de patiënt van 3 november"></div>'+
+  '<p class="small muted">Opzoeken is zelf ook een inzage. Wat je zoekt en waarom, komt in het logboek.</p><div class="row"><button class="btn primary" type="submit">Zoeken</button><span class="err" role="status">'+esc(ZK.err)+'</span></div></form>'+
+  (R?zkResHtml(R):'');
+}
+function zkResHtml(R){
+  if(!R.rows.length)return'<div class="card"><p>Niets gevonden'+(R.hint?'. '+esc(R.hint):'.')+'</p></div>';
+  const isP=ZK.mode==='patient',nm=g=>showNames&&R.emp[g]&&R.emp[g].naam?esc(R.emp[g].naam):'<span class="mono">'+esc(empPseudo(g))+'</span>';
+  const byEmp={};R.rows.forEach(r=>{(byEmp[r.g]=byEmp[r.g]||[]).push(r)});const zonder=R.rows.filter(r=>!r.rel).length;
+  return'<div class="card"><div class="head"><h3>'+(isP?'Inzages in dit dossier':'Dossiers die deze medewerker opende')+'</h3><span class="tag">'+nf(R.total)+' inzages'+(R.total>R.rows.length?', eerste '+R.rows.length+' getoond':'')+'</span></div>'+
+  '<p class="small">'+(isP?Object.keys(byEmp).length+' medewerkers. ':new Set(R.rows.map(r=>r.p)).size+' patiënten. ')+(zonder?zonder+' inzages zonder zorgcontact bij de afdeling van de medewerker.':'Bij alle inzages was er een zorgcontact.')+(R.sig?' '+R.sig+' daarvan staan ook bij Signalen.':'')+'</p>'+
+  '<div class="tablebox" style="border:0"><table><thead><tr><th>Datum en tijd</th>'+(isP?'<th>Medewerker</th><th>Functie · afdeling</th>':'<th>Patiënt</th>')+'<th>Zorgcontact</th><th>Noodtoegang</th></tr></thead><tbody>'+
+  R.rows.map(r=>'<tr><td>'+fmtDT(r.t)+'</td>'+(isP?'<td>'+nm(r.g)+'</td><td>'+esc([(R.emp[r.g]||{}).functie,AFD[(R.emp[r.g]||{}).afdeling]||(R.emp[r.g]||{}).afdeling].filter(Boolean).join(' · ')||'onbekend')+'</td>':'<td class="mono">'+esc(showNames?r.p:(pseudo.get(r.p)||'P·'+r.pc))+'</td>')+'<td>'+(r.rel?'ja':'<b>nee</b>')+'</td><td>'+(r.btg?'ja':'')+'</td></tr>').join('')+'</tbody></table></div>'+
+  (isP?'<div class="row" style="margin-top:10px"><button class="btn" type="button" id="zkExport">Overzicht voor de patiënt downloaden (CSV)</button><span class="small muted">Met datum, tijd, functie en afdeling. Zonder namen van medewerkers.</span><span class="small" id="zkMsg" role="status"></span></div>':'')+'</div>';
+}
+async function zkSubmit(){
+  ZK.q=$('#zkQ').value.trim();ZK.reden=$('#zkReden').value;ZK.note=$('#zkNote').value.trim();ZK.err='';ZK.res=null;
+  if(!ZK.q){ZK.err='Vul in wie je zoekt.';return renderOpzoeken()}if(!ZK.reden){ZK.err='Kies een reden.';return renderOpzoeken()}if(ZK.note.length<5){ZK.err='Schrijf een toelichting van minstens vijf tekens.';return renderOpzoeken()}
+  let q=ZK.q;const code=q.replace(/\s/g,'');
+  if(/^(P[·.][0-9a-f]{8}|M[·.][0-9a-f]{6})$/i.test(code)){const want=code.replace(/^([PM])[·.]/i,(m,a)=>a.toUpperCase()+'·').toLowerCase();let hit=null;
+    if(ZK.mode==='patient'){for(const [k,v] of pseudo)if(!k.startsWith('emp:')&&v.toLowerCase()===want){hit=k;break}}else{for(const [k,v] of pseudo)if(k.startsWith('emp:')&&v.toLowerCase()===want){hit=k.slice(4);break}}
+    if(!hit){ZK.err='Deze code staat niet bij de signalen. Zoek op het nummer of de inlognaam zoals in het bronsysteem.';return renderOpzoeken()}q=hit}
+  try{ZK.res=await call('zoek',{mode:ZK.mode,q,sleutels:(activeSource.recept&&activeSource.recept.sleutels)||{}});
+    const ids=new Set(ZK.res.rows.map(r=>ZK.mode==='patient'?r.g:r.p));ZK.res.sig=signals.filter(s=>ZK.mode==='patient'?s.patient===ZK.res.key:s.gebruiker===ZK.res.key).length;
+    if(ZK.mode==='gebruiker'){const enc=new TextEncoder();await Promise.all([...ids].filter(p=>!pseudo.has(p)).slice(0,3000).map(async p=>{const sg=await crypto.subtle.sign('HMAC',hmacKey,enc.encode(p));pseudo.set(p,'P·'+hex(sg).slice(0,8))}))}
+    else{const enc=new TextEncoder();await Promise.all([...ids].filter(g=>!pseudo.has('emp:'+g)).map(async g=>{const sg=await crypto.subtle.sign('HMAC',hmacKey,enc.encode('medewerker|'+g));pseudo.set('emp:'+g,'M·'+hex(sg).slice(0,6))}))}
+    log('Opgezocht',(ZK.mode==='patient'?'patiënt ':'medewerker ')+(ZK.mode==='patient'?(pseudo.get(ZK.res.key)||'code'):empPseudo(ZK.res.key||q))+' · '+ZK.reden+' · '+ZK.note+' · '+ZK.res.total+' inzages')}
+  catch(e){ZK.err='Zoeken lukte niet: '+e.message}
+  renderOpzoeken();
+}
+async function zkExport(){const R=ZK.res;if(!R)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv='﻿'+['datum;tijd;functie;afdeling;zorgcontact;noodtoegang'].concat(R.rows.map(r=>{const e=R.emp[r.g]||{},d=fmtDT(r.t).split(' ');return[d[0],d[1]||'',e.functie||'onbekend',AFD[e.afdeling]||e.afdeling||'onbekend',r.rel?'ja':'nee',r.btg?'ja':'nee'].map(q).join(';')})).join('\n');
+  const res=await saveFile('inzages-dossier-'+new Date().toISOString().slice(0,10)+'.csv',csv,'text/csv');$('#zkMsg').textContent=res==='ok'?'Aangeboden om op te slaan.':res==='declined'?'Geannuleerd.':'Opslaan lukte niet.';if(res==='ok')log('Overzicht voor patiënt gedownload',ZK.reden)}
+
 /* ---------- Kluis ---------- */
 function setVault(state,text){
   vaultState=state;
-  $('#vaultTop').textContent=text;$('#vaultStatus').textContent=text;
+  const short=state==='ok'?(/hersteld/i.test(text)?'Kluis hersteld':/bewaard om/.test(text)?'Kluis: bewaard':'Kluis open'):state==='locked'?'Kluis dicht':state==='err'?'Opslaan mislukt':state==='connect'?'Kluis verbinden…':'Kluis: alleen dit tabblad';
+  $('#vaultTop').textContent=short;$('#vaultPill').title=text;$('#vaultStatus').textContent=text;
   $('#vaultPill i').className=state==='ok'?'':'warn';
 }
 async function zipB(u8){if(typeof CompressionStream==='undefined'||typeof Response==='undefined')return null;const st=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
@@ -2025,6 +2156,7 @@ async function unlock(rec){
   catch(_){vaultLocked=rec;setVault('locked','Opslag dicht: deze wachtwoordzin past niet bij de bewaarde oordelen');renderHerstel()}
 }
 function scheduleSave(){
+  if(!db&&aesKey&&session){const d=workSig()!==savedSig;if(d!==localDirty){localDirty=d;renderSaveWarn()}return}
   if(!db||vaultLocked||!aesKey)return;
   vaultDirty=true;clearTimeout(vaultTimer);vaultTimer=setTimeout(saveVault,1200);
 }
@@ -2076,7 +2208,7 @@ async function runChecks(){
     lastCfgSig=sig;
     const r=await call('run',{cfg});signals=r.signals;stats=r.stats;heat=r.heat;lastMs=r.ms;const ar=afterRun();await computePseudo();
     if(ar.carried)log('Openstaande signalen meegenomen',ar.carried+' uit eerdere controles');
-    if(dataReadyAt==null)dataReadyAt=performance.now();
+    if(dataReadyAt==null)dataReadyAt=performance.now();dataReadyAtWall=Date.now();
     const dev=cfgDeviations();
     log('Controles uitgevoerd',nf(stats.inzages)+' inzages, '+signals.length+' signalen · '+(dev.length?'afwijkend: '+dev.join('; '):'standaardinstellingen'));
   }catch(e){$('#tiles').innerHTML='<p class="err">Controles mislukt: '+esc(e.message)+'</p>'}
@@ -2128,17 +2260,25 @@ function renderTiles(){
   if(dev.length)warn.push('<b>De instellingen wijken af van de standaard.</b> '+esc(dev.join('; '))+'. Dit staat in het logboek en in het rapport.');
   $('#devBanner').hidden=!warn.length;$('#devBanner').innerHTML=warn.join('<br>');
 }
+let soort='';
+const STATUSF=['alle','open','vervolg','hoog','vorig','uitz'];
 function renderChips(){
-  const cnt={};signals.forEach(s=>cnt[s.rule]=(cnt[s.rule]||0)+1);
-  const nVorig=signals.filter(s=>s.vorig).length,nUitz=signals.filter(s=>s.uitz).length;
-  let items=[['alle','Alle',signals.filter(s=>!s.uitz).length],['open','Nog bekijken',signals.filter(s=>!s.uitz&&!reviewed(s)).length],['vervolg','Nog afhandelen',signals.filter(needsFollow).length],['hoog','Hoog risico',signals.filter(s=>s.sev==='hoog').length],['Toegangsrechten','Toegangsrechten',signals.filter(s=>RULE[s.rule].cat==='Toegangsrechten').length]]
-    .concat(nVorig?[['vorig','Uit eerdere maanden',nVorig]]:[]).concat(nUitz?[['uitz','Uitgezonderd',nUitz]]:[]).concat(RULES.filter(r=>cnt[r.id]).map(r=>[r.id,r.naam,cnt[r.id]]));
-  let h=items.map(([k,l,n])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+esc(l)+'<em>'+n+'</em></button>').join('');
-  if(empFilter)h='<button class="chip" data-clear-emp="1" aria-pressed="true">Medewerker '+esc(showNames?(signals.find(s=>s.gebruiker===empFilter)||{}).naam||empFilter:empPseudo(empFilter))+' ×</button>'+h;
+  if(!STATUSF.includes(filter)){soort=filter;filter='alle'}
+  const base=signals.filter(x=>zoekHit(x)&&(!soort||soortHit(x))),cnt={};signals.forEach(x=>{if(!x.uitz)cnt[x.rule]=(cnt[x.rule]||0)+1});
+  const nVorig=base.filter(x=>x.vorig&&!x.uitz).length,nUitz=base.filter(x=>x.uitz).length;
+  const items=[['open','Nog bekijken',base.filter(x=>!x.uitz&&!reviewed(x)).length],['vervolg','Nog afhandelen',base.filter(x=>!x.uitz&&needsFollow(x)).length],['hoog','Hoog risico',base.filter(x=>!x.uitz&&x.sev==='hoog').length],['alle','Alle',base.filter(x=>!x.uitz).length]]
+    .concat(nVorig?[['vorig','Uit eerdere maanden',nVorig]]:[]).concat(nUitz?[['uitz','Uitgezonderd',nUitz]]:[]);
+  let h=items.map(([k,l,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+esc(l)+'<em>'+n+'</em></button>').join('');
+  if(empFilter)h='<button class="chip" type="button" data-clear-emp="1" aria-pressed="true">Medewerker '+esc(showNames?(signals.find(x=>x.gebruiker===empFilter)||{}).naam||empFilter:empPseudo(empFilter))+' ×</button>'+h;
   $('#chips').innerHTML=h;
+  const ss=$('#soortSel');if(ss){const tr=signals.filter(x=>!x.uitz&&RULE[x.rule].cat==='Toegangsrechten').length;
+    ss.innerHTML='<option value="">Alle soorten</option>'+(tr?'<option value="Toegangsrechten">Alle toegangsrechten ('+tr+')</option>':'')+RULES.filter(r=>cnt[r.id]).map(r=>'<option value="'+r.id+'">'+esc(r.naam)+' ('+cnt[r.id]+')</option>').join('');ss.value=soort}
   $('#modeSig').setAttribute('aria-pressed',String(viewMode==='signaal'));$('#modeEmp').setAttribute('aria-pressed',String(viewMode==='medewerker'));
 }
-function matchF(s){if(filter==='uitz')return!!s.uitz;if(s.uitz)return false;return filter==='alle'||(filter==='open'?!reviewed(s):filter==='vervolg'?needsFollow(s):filter==='hoog'?s.sev==='hoog':filter==='vorig'?!!s.vorig:(filter===s.rule||RULE[s.rule].cat===filter))}
+const soortHit=x=>!soort||x.rule===soort||RULE[x.rule].cat===soort;
+let zoekQ='';
+function zoekHit(s){if(!zoekQ)return true;const q=zoekQ.toLowerCase(),hay=[RULE[s.rule].naam,s.rule,empPseudo(s.gebruiker),s.patient?(pseudo.get(s.patient)||''):'',s.functie,AFD[s.afdeling]||s.afdeling,s.detail].concat(showNames?[s.naam,s.gebruiker,s.patient,s.achternaam]:[]).join(' ').toLowerCase();return q.split(/\s+/).every(w=>hay.includes(w.replace(/^[mp]·?/,x=>x)))}
+function matchF(s){if(!STATUSF.includes(filter)){soort=filter;filter='alle'}if(!zoekHit(s)||!soortHit(s))return false;if(filter==='uitz')return!!s.uitz;if(s.uitz)return false;return filter==='alle'||(filter==='open'?!reviewed(s):filter==='vervolg'?needsFollow(s):filter==='hoog'?s.sev==='hoog':filter==='vorig'?!!s.vorig:true)}
 function visible(){
   const v=signals.filter(s=>(!empFilter||s.gebruiker===empFilter)&&matchF(s));
   return sortBy==='datum'?v.slice().sort((a,b)=>(b.last||0)-(a.last||0)):v;
@@ -2155,14 +2295,15 @@ function renderTable(){
   $('#sigBody').innerHTML=rows.slice(0,600).map(s=>{
     const r=RULE[s.rule],rv=reviews[s.id]||{},v=rv.v||'';
     const tijd=s.last?fmtDT(s.last)+(s.count>1&&r.cat==='Inzage'&&s.rule!=='R6'?'<br><span class="muted" style="font-size:12.5px">'+s.count+'× sinds '+fmtD(s.first)+'</span>':''):'<span class="muted">—</span>';
-    let h='<tr class="sig '+s.sev+'" data-id="'+s.id+'" tabindex="0" aria-expanded="'+(openId===s.id)+'">'+
-      '<td><div class="score '+s.sev+'"><b>'+s.score+'</b><div class="bar"><i style="width:'+s.score+'%"></i></div><span class="pill '+s.sev+'" style="align-self:flex-start">'+SEVL[s.sev]+'</span></div></td>'+
-      '<td data-l="Wat valt op"><b style="font-weight:500">'+esc(r.naam)+'</b><br><span class="mono muted" style="font-size:11px">'+r.id+'</span>'+(s.vorig?'<br><span class="fac">uit '+esc(mkLabel(s.mk))+'</span>':'')+(s.uitz?'<br><span class="fac">uitgezonderd</span>':'')+'</td>'+
-      '<td data-l="Laatste inzage">'+tijd+'</td><td data-l="Medewerker">'+who(s)+'</td><td data-l="Patiënt">'+patLabel(s)+'</td>'+
-      '<td data-l="Details">'+esc(s.detail)+(s.factors.length?'<div>'+s.factors.map(f=>'<span class="fac">'+esc(f)+'</span>').join('')+'</div>':'')+'</td>'+
-      '<td data-l="Oordeel"><select class="oordeel" data-v="'+v+'" data-id="'+s.id+'" aria-label="Oordeel" id="o-'+s.id+'"'+(can('oordeel')?'':' disabled')+'>'+
-        [['','Nog bekijken'],['terecht','In orde'],['onterecht','Niet in orde'],['onderzoek','Nog uitzoeken']].map(([k,l])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+l+'</option>').join('')+
-      '</select>'+(v?'<span class="muted" style="display:block;font-size:11.5px;margin-top:4px">'+esc(reviewerName(rv.by))+(rv.at?' · '+fmtShort(rv.at):'')+'</span>':'')+(needsFollow(s)?'<span class="fac" style="border-color:var(--midden);color:var(--midden)">nog afhandelen</span>':'')+'</td></tr>';
+    const pv=pendingV[s.id];
+    let h='<tr class="sig '+s.sev+(openId===s.id?' open':'')+'" data-id="'+s.id+'" tabindex="0" aria-label="'+esc(SEVL[s.sev]+' risico, '+r.naam+(openId===s.id?', geopend':', druk Enter om te openen'))+'">'+
+      '<td class="c-score"><div class="score '+s.sev+'"><b>'+s.score+'</b><div class="bar"><i style="width:'+s.score+'%"></i></div><span class="pill '+s.sev+'" style="align-self:flex-start">'+SEVL[s.sev]+'</span></div></td>'+
+      '<td class="c-what" data-l="Wat valt op"><b style="font-weight:500" title="Regel '+r.id+'">'+esc(r.naam)+'</b>'+(s.vorig?'<br><span class="fac">uit '+esc(mkLabel(s.mk))+'</span>':'')+(s.uitz?'<br><span class="fac">uitgezonderd</span>':'')+'</td>'+
+      '<td class="c-time" data-l="Laatste inzage">'+tijd+'</td><td class="c-emp" data-l="Medewerker">'+who(s)+'</td><td class="c-pat" data-l="Patiënt">'+patLabel(s)+'</td>'+
+      '<td class="c-det" data-l="Details">'+esc(s.detail)+(s.factors.length?'<div>'+s.factors.map(f=>'<span class="fac">'+esc(f)+'</span>').join('')+'</div>':'')+'</td>'+
+      '<td class="c-oord" data-l="Oordeel"><select class="oordeel'+(pv!=null?' pending':'')+'" data-v="'+(pv!=null?pv:v)+'" data-id="'+s.id+'" aria-label="Oordeel" id="o-'+s.id+'"'+(can('oordeel')?'':' disabled')+'>'+
+        [['','Nog bekijken'],['terecht','In orde'],['onterecht','Niet in orde'],['onderzoek','Nog uitzoeken']].map(([k,l])=>'<option value="'+k+'"'+(k===(pv!=null?pv:v)?' selected':'')+'>'+l+'</option>').join('')+
+      '</select>'+(pv!=null?'<span class="small" style="display:block;margin-top:4px;color:var(--midden)">nog niet vastgelegd</span>':'')+(v?'<span class="muted" style="display:block;font-size:11.5px;margin-top:4px">'+esc(reviewerName(rv.by))+(rv.at?' · '+fmtShort(rv.at):'')+'</span>':'')+(needsFollow(s)?'<span class="fac" style="border-color:var(--midden);color:var(--midden)">nog afhandelen</span>':'')+'</td></tr>';
     if(openId===s.id)h+='<tr class="detail"><td colspan="7">'+detailHtml(s)+'</td></tr>';
     return h;
   }).join('')+(rows.length>600?'<tr><td colspan="7" class="muted">Eerste 600 van '+rows.length+' getoond.</td></tr>':'');
@@ -2198,22 +2339,41 @@ function followHtml(s){
     '<label class="small" for="f-mt-'+s.id+'">Wat is er gedaan?</label><input class="inp" id="f-mt-'+s.id+'" data-fid="'+s.id+'" data-fk="mt" value="'+esc(f.mt||'')+'" placeholder="Bijvoorbeeld: gesprek gevoerd, rechten aangepast">'+
     cb('af','Afgehandeld')+'<span class="err" id="ferr-'+s.id+'"></span></div></div>';
 }
+let pendingV={};
+const noteOk=id=>((reviews[id]||{}).n||'').trim().length>=5;
+function vraagLG(s){return'Beste leidinggevende,\n\nBij de controle op dossierinzage (NEN 7513) zagen we een inzage die we graag begrijpen.\n\nMedewerker: '+(showNames&&s.naam?s.naam:'code '+empPseudo(s.gebruiker)+' (de naam geef ik je mondeling)')+'\nWat viel op: '+RULE[s.rule].naam+'\nWanneer: '+(s.last?fmtDT(s.last):'zie toelichting')+'\n\nWeet jij of er een reden voor was, bijvoorbeeld een consult, een overdracht of een taak voor een andere afdeling? Een korte reactie is genoeg.\n\nDit bericht bevat bewust geen patiëntgegevens.\n\nMet vriendelijke groet,\n'+(session&&session.name||'')}
 function detailHtml(s){
-  const r=RULE[s.rule],c=s.ctx||{},rv=reviews[s.id]||{};
-  const parts=['<div><h3>Waarom staat dit hier?</h3><p style="font-size:13.5px;margin-top:6px">'+esc(r.uitleg)+'</p><p class="small muted" style="margin-top:8px">Risicoscore '+s.score+'. Deze regel telt '+BASE[s.rule]+(s.factors.length?', met extra punten voor: '+s.factors.join(', ').toLowerCase():'')+'.</p></div>'];
-  if(c.contacts)parts.push('<div><h3>Zorgcontacten van de patiënt</h3><ul>'+(c.contacts.length?c.contacts.map(([d,a,t])=>'<li>'+fmtD(d)+' · '+esc(AFD[a]||a)+(t?' · '+esc(t):'')+'</li>').join(''):'<li class="muted">Geen zorgcontacten gevonden</li>')+'</ul></div>');
-  if(c.hits&&c.hits.length)parts.push('<div><h3>Inzages in deze maand</h3><ul>'+c.hits.map(([t,b,btg])=>'<li>'+fmtDT(t)+' · '+esc(b||'EPD')+(btg?' · noodtoegang':'')+'</li>').join('')+(s.count>c.hits.length?'<li class="muted">en '+(s.count-c.hits.length)+' meer</li>':'')+'</ul></div>');
-  if(c.account&&!s.patient){const a=c.account;parts.push('<div><h3>Account</h3><ul><li>Functie: '+esc(a.functie||'onbekend')+'</li><li>Afdeling: '+esc(AFD[a.afdeling]||a.afdeling)+'</li><li>In dienst: '+(a.in_dienst?'ja':'nee')+'</li><li>Laatst ingelogd: '+fmtD(a.login)+'</li><li>Rechten: '+esc(a.roles.join(', ')||'geen')+'</li><li>Hoort bij de functie: '+esc(a.allowed?a.allowed.join(', '):'onbekend')+'</li></ul></div>')}
-  parts.push('<div><h3><label for="n-'+s.id+'">Jouw toelichting</label></h3><textarea id="n-'+s.id+'" data-note="'+s.id+'" placeholder="Bijvoorbeeld: navraag gedaan bij de leidinggevende, de medewerker had een telefonisch consult.">'+esc(rv.n||'')+'</textarea>'+
-    (needNote===s.id?'<p class="err" style="margin-top:4px">Schrijf eerst een toelichting. Kies daarna opnieuw het oordeel. Bij "niet in orde" en "nog uitzoeken" is een toelichting verplicht.</p>':'')+
-    (rv.v?'<p class="small muted" style="margin-top:4px">'+esc(OORDEEL[rv.v])+' · '+esc(reviewerName(rv.by))+(rv.at?' · '+fmtShort(rv.at):'')+'</p>':'')+'</div>');
-  const fh=followHtml(s);if(fh)parts.push(fh);const hh=histHtml(rv);if(hh)parts.push(hh);
-  if(s.vorig)parts.unshift('<div><h3>Uit een eerdere controle</h3><p class="small" style="margin-top:6px">Dit signaal komt uit '+esc(mkLabel(s.mk))+' (bron: '+esc(s.bron||'onbekend')+') en is nog niet afgerond. De inzages zelf zitten niet in de bestanden van nu. Beoordeel of rond het hier af; daarna verdwijnt het uit deze lijst.</p></div>');
+  const r=RULE[s.rule],c=s.ctx||{},rv=reviews[s.id]||{},pv=pendingV[s.id],cur=pv!=null?pv:(rv.v||''),needs=(cur==='onterecht'||cur==='onderzoek'),idx=visible().findIndex(x=>x.id===s.id),tot=visible().length;
+  const act='<div class="dact" role="group" aria-label="Oordeel over dit signaal">'+
+    '<div class="row" style="gap:6px;align-items:center"><span class="small"><b>Oordeel</b></span>'+[['terecht','In orde','1'],['onterecht','Niet in orde','2'],['onderzoek','Nog uitzoeken','3']].map(([k,l,n])=>'<button type="button" class="chip" data-ov="'+k+'" data-oid="'+s.id+'" aria-pressed="'+(cur===k)+'"'+(can('oordeel')?'':' disabled')+'>'+l+' <em>'+n+'</em></button>').join('')+'</div>'+
+    '<label class="small" for="n-'+s.id+'" style="margin-top:8px;display:block"><b>Toelichting</b>'+(needs?' <span class="err" style="font-weight:400">verplicht bij dit oordeel</span>':'')+'</label><textarea id="n-'+s.id+'" data-note="'+s.id+'" placeholder="Bijvoorbeeld: navraag gedaan bij de leidinggevende, de medewerker had een telefonisch consult.">'+esc(rv.n||'')+'</textarea>'+
+    (pv!=null?'<p class="small" style="margin-top:4px" id="pend-'+s.id+'">Nog niet vastgelegd: '+esc(OORDEEL[pv])+'. Schrijf een toelichting van minstens vijf tekens en kies Vastleggen.</p>':'')+
+    (rv.v&&pv==null?'<p class="small muted" style="margin-top:4px">'+esc(OORDEEL[rv.v])+' · '+esc(reviewerName(rv.by))+(rv.at?' · '+fmtShort(rv.at):'')+'</p>':'')+
+    '<div class="row" style="gap:8px;margin-top:8px">'+(pv!=null?'<button type="button" class="btn" data-commit="'+s.id+'" data-next="0"'+(noteOk(s.id)?'':' disabled')+'>Vastleggen</button>':'')+
+    '<button type="button" class="btn primary" data-commit="'+s.id+'" data-next="1"'+(pv!=null&&!noteOk(s.id)?' disabled':'')+'>'+(pv!=null?'Vastleggen en volgende':'Volgende signaal')+'</button>'+
+    '<button type="button" class="btn" data-nav="-1"'+(idx<=0?' disabled':'')+'>Vorige</button><span class="small muted">'+(idx+1)+' van '+tot+' · sneltoetsen 1 2 3, J volgende, K vorige, Esc sluiten</span></div></div>';
+  const ctx=['<div><h3>Waarom staat dit hier?</h3><p style="font-size:13.5px;margin-top:6px">'+esc(r.uitleg)+'</p><p class="small muted" style="margin-top:8px">Risicoscore '+s.score+'. Deze soort signaal telt '+BASE[s.rule]+(s.factors.length?', met extra punten voor: '+s.factors.join(', ').toLowerCase():'')+'.</p></div>'];
+  if(s.vorig)ctx.unshift('<div><h3>Uit een eerdere controle</h3><p class="small" style="margin-top:6px">Dit signaal komt uit '+esc(mkLabel(s.mk))+' (bron: '+esc(s.bron||'onbekend')+') en is nog niet afgerond. De inzages zelf zitten niet in de bestanden van nu.</p></div>');
+  if(c.contacts)ctx.push('<div><h3>Zorgcontacten van de patiënt</h3><ul>'+(c.contacts.length?c.contacts.map(([d,a,t])=>'<li>'+fmtD(d)+' · '+esc(AFD[a]||a)+(t?' · '+esc(t):'')+'</li>').join(''):'<li class="muted">Geen zorgcontacten gevonden</li>')+'</ul></div>');
+  if(c.hits&&c.hits.length)ctx.push('<div><h3>Inzages in deze maand</h3><ul>'+c.hits.map(([t,b,btg])=>'<li>'+fmtDT(t)+' · '+esc(b||'EPD')+(btg?' · noodtoegang':'')+'</li>').join('')+(s.count>c.hits.length?'<li class="muted">en '+(s.count-c.hits.length)+' meer</li>':'')+'</ul></div>');
+  if(c.account&&!s.patient){const a=c.account;ctx.push('<div><h3>Account</h3><ul><li>Functie: '+esc(a.functie||'onbekend')+'</li><li>Afdeling: '+esc(AFD[a.afdeling]||a.afdeling)+'</li><li>In dienst: '+(a.in_dienst?'ja':'nee')+'</li><li>Laatst ingelogd: '+fmtD(a.login)+'</li><li>Rechten: '+esc(a.roles.join(', ')||'geen')+'</li><li>Hoort bij de functie: '+esc(a.allowed?a.allowed.join(', '):'onbekend')+'</li></ul></div>')}
+  const more=[];const fh=followHtml(s);if(fh)more.push(fh);
+  if(cur==='onderzoek'||cur==='onterecht')more.push('<div><h3>Navragen bij de leidinggevende</h3><p class="small" style="margin-top:6px">Een kant-en-klare vraag, zonder patiëntgegevens.</p><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn" data-lgcopy="'+s.id+'">Kopieer de vraag</button><span class="small" id="lg-'+s.id+'" role="status"></span></div></div>');
+  const hh=histHtml(rv);if(hh)more.push(hh);
   const ux=s.uitz&&uitz.find(x=>x.id===s.uitz);
-  if(ux)parts.push('<div><h3>Uitgezonderd</h3><p class="small" style="margin-top:6px">Tot '+fmtD(Date.parse(ux.tot))+' · '+esc(ux.reden)+' · vastgelegd door '+esc(reviewerName(ux.by))+' op '+fmtD(ux.at)+'.</p><button class="btn" type="button" data-uitz-del="'+esc(ux.id)+'"'+(can('oordeel')?'':' disabled')+'>Intrekken</button></div>');
-  else if(s.gebruiker)parts.push(uitzFormHtml(s));
-  return'<div class="dgrid">'+parts.join('')+'</div>';
+  if(ux)more.push('<div><h3>Uitgezonderd</h3><p class="small" style="margin-top:6px">Tot '+fmtD(Date.parse(ux.tot))+' · '+esc(ux.reden)+' · vastgelegd door '+esc(reviewerName(ux.by))+' op '+fmtD(ux.at)+'.</p><button class="btn" type="button" data-uitz-del="'+esc(ux.id)+'"'+(can('oordeel')?'':' disabled')+'>Intrekken</button></div>');
+  else if(s.gebruiker)more.push('<details class="uxd"><summary class="small">Uitzondering vastleggen…</summary>'+uitzFormHtml(s)+'</details>');
+  return act+'<div class="dgrid">'+ctx.join('')+'</div>'+(more.length?'<div class="dgrid" style="margin-top:10px">'+more.join('')+'</div>':'');
 }
+function commitOordeel(id,v){const prev=reviews[id]||{};delete pendingV[id];needNote=null;
+  reviews[id]=Object.assign({},prev,{v,by:myId||'lokaal',at:Date.now(),h:hist(prev,'oordeel',v?OORDEEL[v]:'terug naar nog bekijken')});if(!v){delete reviews[id].by;delete reviews[id].at}
+  const sg=signals.find(x=>x.id===id);log('Oordeel vastgelegd',(sg?sg.rule+' · '+empPseudo(sg.gebruiker)+' · ':'')+(OORDEEL[v]||'teruggezet naar te beoordelen'));scheduleSave()}
+function setOordeel(id,v){if(!can('oordeel'))return;
+  if((v==='onterecht'||v==='onderzoek')&&!noteOk(id)){pendingV[id]=v;needNote=id;openId=id;renderTable();const ta=document.getElementById('n-'+id);ta&&ta.focus();return false}
+  commitOordeel(id,v);renderSignals();renderReport();if(openId===id&&!visible().some(x=>x.id===id))gotoSig(id,1);return true}
+function gotoSig(id,dir){const v=visible();if(!v.length)return;let i=v.findIndex(x=>x.id===id);
+  let n=null;if(dir>0){for(let k=i+1;k<v.length;k++)if(!reviewed(v[k])){n=v[k];break}if(!n&&i+1<v.length)n=v[i+1]}else if(i>0)n=v[i-1];
+  openId=n?n.id:null;renderTable();if(n){const r=document.querySelector('tr.sig[data-id="'+n.id+'"]');if(r){r.focus({preventScroll:true});if(r.scrollIntoView)r.scrollIntoView({block:'start',behavior:'smooth'})}}}
 function renderSources(){
   $('#sources').innerHTML=(TRAIL.kind==='bestanden'?trailHtml('bestanden'):'')+Object.entries(SCHEMA).map(([k,sc])=>{
     const mt=meta[k]||{},f=files[k];
@@ -2302,7 +2462,7 @@ function renderHeat(){
     rows.map(([a,arr])=>'<tr><td>'+esc(AFD[a]||(a==='?'?'Onbekend account':a))+'</td>'+cols.map(w=>{const v=arr[w]||0;return'<td style="background:'+(v?'color-mix(in srgb,var(--hoog) '+Math.round(12+68*v/max)+'%,transparent)':'transparent')+';color:'+(v/max>.55?'var(--surface)':'var(--ink)')+'">'+(v||'')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table>':'<p class="muted small" style="padding:10px">Geen inzagesignalen.</p>';
 }
 function renderSignals(){renderTiles();renderChips();renderTable()}
-function renderAll(){renderSignals();renderSources();renderRules();renderReport();renderUitz();renderHerstel()}
+function renderAll(){renderSignals();renderSources();renderRules();renderReport();renderUitz();renderHerstel();if(currentView==='overzicht')renderOverzicht();renderSaveWarn()}
 
 /* ---------- Bron-assistent ---------- */
 const asst={overview:null,survey:null,last:null,lastRecept:null,final:null,ctl:null,seen:[],running:false,leak:null,label:'',disclosed:new Set()};
@@ -2355,7 +2515,7 @@ function aiPreviewHtml(sv){
     '<div class="tnode here"><span class="tk">2 · Beschrijving, hier gemaakt</span><span class="small">AccessGuard beschrijft de opbouw: kolomnamen, soort, hoe vol, hoeveel verschillende waarden en de vorm (zoals 9999-99-99 voor een datum). Alleen bij keuzelijsten, zoals soorten handelingen of afdelingen, gaan de waarden mee.</span></div><div class="tarrow" aria-hidden="true">→</div>'+
     '<div class="tnode out"><span class="tk">3 · Naar de AI</span><span class="small">Alleen die beschrijving en de uitkomst van tests (percentages en aantallen). Geen regels, geen patiënt- of cliëntnummers, geen namen of inlognamen, geen datums of vrije tekst.</span></div></div>'+
     '<p class="small">Van <b>'+hid+'</b> van de '+tot+' kolommen gaat geen enkele waarde mee, alleen de beschrijving. Bij <b>'+wv+'</b> keuzelijsten gaan de mogelijke waarden mee, zoals soorten handelingen en afdelingsnamen. Kolommen met namen, inlognamen, nummers of datums worden altijd afgeschermd. Na afloop vergelijkt AccessGuard alles wat verstuurd is met de nummers in je bestanden. Je ziet de uitkomst hieronder en onder Veiligheid.</p>'+
-    rows+'<p class="small muted">Dit is precies de beschrijving die de assistent krijgt. De volledige tekst zie je onder "Wat kreeg de assistent te zien?".</p></div>';
+    rows+'<p class="small muted">Dit is precies de beschrijving die de AI-assistent krijgt. De volledige tekst zie je onder "Wat heeft AccessGuard bekeken?".</p></div>';
 }
 async function renderAiPreview(){REP.open=false;REP.draft=null;setTimeout(renderReportBox,0);if(aiAvail==null)await checkAi();try{const sv=await call('survey');asst.preview=sv;$('#aiPreview').innerHTML=aiAvail?aiPreviewHtml(sv):''}catch(_){$('#aiPreview').innerHTML=''}}
 function renderOverview(ov){
@@ -2390,7 +2550,7 @@ function renderPaspoort(r,rc,opts){
       '<div><h4>Signalen in de test</h4>'+kv(Object.fromEntries(Object.entries(r.signalen.per_controle).map(([k,v])=>[(RULE[k]?RULE[k].naam:k),v])))+'</div>'+
     '</div>'+
     (opts.toelichting?'<p class="small" style="max-width:75ch"><b>Toelichting van de assistent:</b> '+esc(opts.toelichting)+'</p>':'')+
-    '<details><summary class="muted small" style="cursor:pointer">Technische koppeling bekijken</summary><pre class="recept">'+esc(JSON.stringify(rc,null,2))+'</pre></details>'+
+    '<details><summary class="muted small" style="cursor:pointer">Technische koppeling bekijken</summary><pre tabindex="0" class="recept">'+esc(JSON.stringify(rc,null,2))+'</pre></details>'+
     (opts.final?'<form novalidate class="row" id="approveForm" style="margin-top:6px"><label class="small" for="approveBy">Goedgekeurd door</label><input class="inp" id="approveBy" style="width:220px" value="'+esc(session?session.name:'')+'"><button class="btn primary" type="submit">Goedkeuren en gebruiken</button>'+(r.klaar?'':'<span class="err">Let op: nog niet aan alle eisen voldaan.</span>')+'<span class="err" id="approveErr"></span></form>':'');
   const f0=$('#approveForm');if(f0&&!can('goedkeuren')){f0.outerHTML='<p class="small muted">Alleen een functioneel beheerder kan een koppeling goedkeuren.</p>'}
   const f=$('#approveForm');if(f)f.addEventListener('submit',e=>{e.preventDefault();const n=$('#approveBy').value.trim();
@@ -2402,7 +2562,7 @@ function askUser(vraag,opties,signal){
   return new Promise((resolve,reject)=>{
     const box=$('#askBox');box.hidden=false;
     const opts=(Array.isArray(opties)?opties:[]).slice(0,4).map(String);
-    box.innerHTML='<b class="small">De assistent heeft een vraag voor functioneel beheer</b><p>'+esc(vraag)+'</p><div class="row">'+opts.map((o,i)=>'<button class="btn" type="button" data-a="'+i+'">'+esc(o)+'</button>').join('')+'<button class="btn" type="button" data-a="x">Weet ik niet</button></div><p class="small muted">Geef binnen 2 minuten antwoord. Anders gaat de assistent verder zonder antwoord.</p>';
+    box.innerHTML='<b class="small">AccessGuard heeft een vraag voor functioneel beheer</b><p>'+esc(vraag)+'</p><div class="row">'+opts.map((o,i)=>'<button class="btn" type="button" data-a="'+i+'">'+esc(o)+'</button>').join('')+'<button class="btn" type="button" data-a="x">Weet ik niet</button></div><p class="small muted">Geef binnen 2 minuten antwoord. Anders gaat de assistent verder zonder antwoord.</p>';
     const done=v=>{box.hidden=true;box.innerHTML='';resolve(v)};
     box.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const v=b.dataset.a==='x'?'Weet ik niet':opts[+b.dataset.a];feedItem('q','Antwoord: '+v);log('Vraag assistent beantwoord',v);done(v)};
     signal&&signal.addEventListener('abort',()=>{box.hidden=true;reject(new Error('Geen antwoord ontvangen'))});
@@ -2521,7 +2681,7 @@ async function approveRecipe(rc,door){
 
 /* ================= Platform: inloggen, onboarding, team, abonnement ================= */
 // Prijs per organisatie. Later per organisatie of staffel in te stellen.
-cspProbe().then(ok=>{const p=document.getElementById('localPill');if(p&&ok)p.textContent='Gegevens blijven op dit apparaat · slotbout aan'});
+cspProbe().then(ok=>{const p=document.getElementById('localPill');if(p&&ok)p.textContent='Gegevens blijven hier'});
 const SITE=/\/app\/?(index\.html)?$/.test(location.pathname)?location.pathname.replace(/app\/?(index\.html)?$/,''):'https://koppe00.github.io/Accessguard/';
 document.querySelectorAll('[data-site]').forEach(a=>a.href=SITE);
 const PRICING={perOrg:99,vat:0.21,currency:'EUR',label:'per organisatie per maand'};
@@ -2641,8 +2801,8 @@ function itPanel(inOnboarding){
     return h;
   }
   h+='<div class="row"><div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:180px"><label class="small" for="itNaam">Naam IT-beheerder</label><input class="inp" id="itNaam" data-it="naam" value="'+esc(it.naam)+'"></div><div style="display:flex;flex-direction:column;gap:4px;flex:1.4;min-width:200px"><label class="small" for="itMail">E-mail IT-beheerder</label><input class="inp" id="itMail" type="email" data-it="email" value="'+esc(it.email)+'"></div></div>'+
-    '<details class="howto"'+(inOnboarding?' open':'')+'><summary>Bekijk de mail</summary><p class="small"><b>Onderwerp:</b> '+esc(m.onderwerp)+'</p><pre class="seen">'+esc(m.tekst)+'</pre></details>'+
-    '<div class="row"><button class="btn primary" type="button" data-act="itsend">'+(it.status==='verstuurd'?'Mail opnieuw versturen':'Mail versturen')+'</button><button class="btn" type="button" data-act="itcopy">Kopieer mail</button><span class="small" id="itMsg" role="status"></span></div>'+
+    '<details class="howto"'+(inOnboarding?' open':'')+'><summary>Bekijk de mail</summary><p class="small"><b>Onderwerp:</b> '+esc(m.onderwerp)+'</p><pre tabindex="0" class="seen">'+esc(m.tekst)+'</pre></details>'+
+    '<div class="row"><button class="btn'+(it.status==='verstuurd'||inOnboarding?'':' primary')+'" type="button" data-act="itsend">'+(it.status==='verstuurd'?'Mail opnieuw versturen':'Mail versturen')+'</button><button class="btn" type="button" data-act="itcopy">Kopieer mail</button><span class="small" id="itMsg" role="status"></span></div>'+
     '<p class="small"><b>Status:</b> '+esc(itStatusText(it))+'</p>'+
     (it.status==='verstuurd'?'<button class="btn" type="button" data-act="itconfirm">Doe alsof de IT-beheerder het heeft geregeld (demo)</button>':'')+
     '<div class="borg"><b class="small">Zo raakt het niet kwijt</b><ul class="limits small"><li>Tot het geregeld is, log je in met e-mail en een code.</li><li>De status staat bovenaan in AccessGuard en onder Inrichting.</li><li>Hoort AccessGuard na 3 werkdagen niets, dan krijgt de IT-beheerder een herinnering en jij een bericht.</li><li>Klikt de IT-beheerder op "Het is geregeld", dan kun je inloggen met je werkaccount.</li></ul><p class="small muted">In de echte versie verstuurt AccessGuard de mail en de herinneringen zelf. In deze demo wordt er niets echt verstuurd.</p></div>';
@@ -2720,7 +2880,7 @@ async function obNext(){
     if(it.mode==='zelf'&&it.status!=='klaar'){gate.err='Klik op "Ik heb het ingesteld" als het klaar is. Of laat het de IT-beheerder doen.';return renderGate()}}
   if(s.id==='key'&&!org.keySet){gate.err='Stel eerst de wachtwoordzin in.';return renderGate()}
   if(s.id==='pay'&&org.plan==='abonnement'){org.billing.factuurEmail=$('#bMail').value.trim();org.billing.referentie=$('#bRef').value.trim();if(!validEmail(org.billing.factuurEmail)){gate.err='Vul een geldig e-mailadres voor de facturen in.';return renderGate()}if(org.plan==='abonnement'&&!org.billing.paid){gate.err='Rond eerst de betaling af. Of kies de proefperiode.';return renderGate()}}
-  ob.step=Math.min(OB_STEPS.length-1,ob.step+1);org.obStep=ob.step;saveOrgs();renderGate();try{window.scrollTo(0,0)}catch(_){}
+  ob.step=Math.min(OB_STEPS.length-1,ob.step+1);org.obStep=ob.step;saveOrgs();renderGate();try{try{window.scrollTo(0,0)}catch(_){}}catch(_){}
 }
 
 /* ---------- Na inloggen ---------- */
@@ -2740,7 +2900,7 @@ async function enterApp(to){
   await connectVault();resetIdle();
 }
 function applyRole(){
-  $('#userPill').hidden=!session;if(!session)return;
+  $('#userPill').hidden=!session;$('#navPoc').hidden=!(org&&org.plan==='proef');if(!session)return;
   $('#userName').textContent=session.name+(org&&org.name?' · '+org.name:'');
   const it=org&&org.it,wait=it&&it.status==='verstuurd';
   $('#itPill').hidden=!wait;
@@ -2751,7 +2911,7 @@ async function logout(){
   clearTimeout(vaultTimer);if(vaultDirty&&db&&aesKey&&!vaultLocked){try{await saveVault()}catch(_){}}
   try{worker.terminate()}catch(_){}Object.keys(pend).forEach(k=>delete pend[k]);startWorker();
   session=null;org=null;aesKey=null;hmacKey=null;pseudo=new Map();locked=false;clearTimeout(idleTimer);
-  meta={};files={};signals=[];stats={};heat=null;reviews={};logbook=[];openId=null;empFilter=null;dataReadyAt=null;recepten=[];archief={};maanden={};uitz=[];herstel=null;dkRaw=null;herstelWrap=null;herstelShow=null;
+  meta={};files={};signals=[];stats={};heat=null;reviews={};logbook=[];openId=null;empFilter=null;dataReadyAt=null;recepten=[];archief={};maanden={};uitz=[];herstel=null;dkRaw=null;herstelWrap=null;herstelShow=null;localDirty=false;savedSig='0|2|0|0';pendingV={};ZK={mode:'patient',res:null,err:'',reden:'',note:'',q:''};
   vaultCipher=null;vaultLocked=null;vaultPath=null;vaultState='connect';activeSource={type:'demo',naam:'Voorbeeldgegevens',door:null,doorId:null,at:null,recept:null};
   $('#app').hidden=true;$('#lockScreen').hidden=true;$('#userPill').hidden=true;$('#itPill').hidden=true;$('#sigBody').innerHTML='';$('#tiles').innerHTML='';
   gate={view:'login',p:null,mailCode:null,mailEmail:'',err:'',prefillName:gate.prefillName};$('#gate').hidden=false;renderGate();
@@ -2860,7 +3020,7 @@ function renderReportBox(){
       '<li><b>Niet:</b> regels, patiënt- of cliëntnummers, namen, inlognamen, datums of vrije tekst uit de bestanden.</li></ul>';
     const L=REP.leak;
     h+=L?(L.treffers.length?'<p class="err small"><b>Controle: er staan waarden uit je bestanden in de melding</b> (kolom: '+esc(L.treffers.join(', '))+'). Versturen is geblokkeerd. Zet codelijsten of bestandsnamen uit, of pas de toelichting aan.</p>':'<p class="ok-text small">Controle: geen enkele waarde uit je bestanden staat in de melding ('+nf(L.gecontroleerd)+' waarden nagelopen).</p>'):'';
-    h+='<details class="howto"><summary>Bekijk de exacte inhoud</summary><pre class="seen">'+esc(JSON.stringify(d,null,1))+'</pre></details>';
+    h+='<details class="howto"><summary>Bekijk de exacte inhoud</summary><pre tabindex="0" class="seen">'+esc(JSON.stringify(d,null,1))+'</pre></details>';
     const blocked=!L||L.treffers.length>0;
     h+='<label class="row small" style="gap:6px" for="repOk1"><input type="checkbox" id="repOk1"'+(REP.ok1?' checked':'')+(blocked?' disabled':'')+'>Ik heb bekeken wat er wordt verstuurd</label>'+
       '<label class="row small" style="gap:6px" for="repOk2"><input type="checkbox" id="repOk2"'+(REP.ok2?' checked':'')+(blocked?' disabled':'')+'>Ik mag dit namens mijn organisatie delen met Klinq</label>';
@@ -2903,6 +3063,10 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('click',e=>{const a=e.target.closest('[data-uitz-add]');if(a){uitzAdd(a.dataset.uitzAdd);return}const d=e.target.closest('[data-uitz-del]');if(d)uitzDel(d.dataset.uitzDel)});
 $('#btnVaultSave').addEventListener('click',vaultExport);
+document.addEventListener('click',e=>{const sv=e.target.closest('[data-savevault]');if(sv){vaultExport();return}const g=e.target.closest('[data-ovgo]');if(g){ovGo(g.dataset.ovgo);return}
+  const m=e.target.closest('[data-zkm]');if(m){ZK.mode=m.dataset.zkm;ZK.res=null;ZK.err='';ZK.q='';renderOpzoeken();return}if(e.target.closest('#zkExport'))zkExport()});
+document.addEventListener('submit',e=>{if(e.target.id==='zkForm'){e.preventDefault();zkSubmit()}});
+window.addEventListener('beforeunload',e=>{if(session&&(localDirty||vaultDirty)){e.preventDefault();e.returnValue=''}});
 $('#appVersie').textContent=APP_VERSIE;
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-dbt]');if(!b)return;const a=b.dataset.dbt,m=document.getElementById('dbtMsg');
   if(a==='sqlc'||a==='psc'){try{await navigator.clipboard.writeText(a==='sqlc'?sqlTemplate():psTemplate());m.textContent='Gekopieerd.'}catch(_){m.textContent='Kopiëren lukte niet; gebruik downloaden.'}return}
@@ -2935,7 +3099,7 @@ async function renderMeldingen(){
   if(MELD.sel!=null&&MELD.items[MELD.sel]){const m=MELD.items[MELD.sel];
     h+='<div class="card"><div class="head"><h3>Melding '+esc(m.id)+'</h3><span class="tag">'+esc(m.status||'nieuw')+'</span></div>'+(m.toelichting?'<p class="small"><b>Toelichting:</b> '+esc(m.toelichting)+'</p>':'')+(m.contact?'<p class="small"><b>Contact:</b> '+esc(m.contact)+'</p>':'')+
       '<div class="row">'+['in behandeling','opgelost','geen actie'].map(st=>'<button class="btn" type="button" data-mstat="'+st+'">'+st+'</button>').join('')+'</div>'+
-      '<pre class="seen" style="max-height:420px">'+esc(JSON.stringify(m.melding,null,1))+'</pre></div>'}
+      '<pre tabindex="0" class="seen" style="max-height:420px">'+esc(JSON.stringify(m.melding,null,1))+'</pre></div>'}
   box.innerHTML=h;
 }
 document.addEventListener('click',async e=>{const r=e.target.closest('[data-meld]');if(r){MELD.sel=+r.dataset.meld;renderMeldingen();return}
@@ -3072,8 +3236,8 @@ function exportGuide(){
 function fbPanel(){
   const fb=org.poc.fb,m=fbMail();
   return'<div class="row"><div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:180px"><label class="small" for="fbNaam">Naam functioneel beheerder</label><input class="inp" id="fbNaam" data-fb="naam" value="'+esc(fb.naam)+'"></div><div style="display:flex;flex-direction:column;gap:4px;flex:1.4;min-width:200px"><label class="small" for="fbMail">E-mail</label><input class="inp" id="fbMail" type="email" data-fb="email" value="'+esc(fb.email)+'"></div></div>'+
-    '<details class="howto"><summary>Bekijk de mail</summary><p class="small"><b>Onderwerp:</b> '+esc(m.onderwerp)+'</p><pre class="seen">'+esc(m.tekst)+'</pre></details>'+
-    '<div class="row"><button class="btn primary" type="button" data-pact="fbsend">'+(fb.status==='verstuurd'?'Mail opnieuw versturen':'Mail versturen')+'</button><button class="btn" type="button" data-pact="fbcopy">Kopieer mail</button><span class="small" id="fbMsg" role="status">'+(fb.status==='verstuurd'?'Verstuurd naar '+esc(fb.naam)+' op '+fmtD(fb.sentAt)+' (demo).':'')+'</span></div>';
+    '<details class="howto"><summary>Bekijk de mail</summary><p class="small"><b>Onderwerp:</b> '+esc(m.onderwerp)+'</p><pre tabindex="0" class="seen">'+esc(m.tekst)+'</pre></details>'+
+    '<div class="row"><button class="btn'+(fb.status==='verstuurd'?'':' primary')+'" type="button" data-pact="fbsend">'+(fb.status==='verstuurd'?'Mail opnieuw versturen':'Mail versturen')+'</button><button class="btn" type="button" data-pact="fbcopy">Kopieer mail</button><span class="small" id="fbMsg" role="status">'+(fb.status==='verstuurd'?'Verstuurd naar '+esc(fb.naam)+' op '+fmtD(fb.sentAt)+' (demo).':'')+'</span></div>';
 }
 function validateHtml(){
   let h='<div class="row"><label class="btn" for="pocFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="pocFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"><button class="btn" type="button" data-pact="oefen">Oefenen: standaardformaat</button><button class="btn" type="button" data-pact="oefenhix">Oefenen: export zoals uit een EPD</button><button class="btn" type="button" data-pact="oefenepic">Oefenen: Engelstalige export</button><span class="busy" id="pocBusyMsg" role="status">'+esc(pocMsg)+'</span></div>'+
@@ -3114,8 +3278,8 @@ function offlineHtml(){
 }
 function trustHtml(){
   const a4=trustA4();
-  return'<div class="grid"><div><h4>Voor bestuur en FG (1 A4)</h4><pre class="seen" style="max-height:260px">'+esc(a4)+'</pre><div class="row"><button class="btn" type="button" data-pact="a4copy">Kopieer</button><span class="small" id="a4Msg"></span></div></div>'+
-    '<div><h4>Voor de CISO</h4><ul class="checks">'+TRUST_ITEMS.map(([t,s,w])=>'<li><span class="res '+(s==='ok'?'ok':'wait')+'">'+(s==='ok'?'aanwezig':'productie')+'</span><span><b>'+esc(t)+'</b><span class="why">'+esc(w)+'</span></span></li>').join('')+'</ul><button class="linkbtn small" data-goto="veiligheid">Bekijk de zelftests op Veiligheid</button></div></div>'+
+  return'<div class="grid"><div><h4>Voor bestuur en FG (1 A4)</h4><pre tabindex="0" class="seen" style="max-height:260px">'+esc(a4)+'</pre><div class="row"><button class="btn" type="button" data-pact="a4copy">Kopieer</button><span class="small" id="a4Msg"></span></div></div>'+
+    '<div><h4>Voor de CISO</h4><ul class="checks">'+TRUST_ITEMS.map(([t,s,w])=>'<li><span class="res '+(s==='ok'?'ok':'wait')+'">'+(s==='ok'?'aanwezig':'gepland')+'</span><span><b>'+esc(t)+'</b><span class="why">'+esc(w)+'</span></span></li>').join('')+'</ul><button class="linkbtn small" data-goto="veiligheid">Bekijk de zelftests op Veiligheid</button></div></div>'+
     '<label class="row small" style="gap:6px;margin-top:8px" for="trustOk"><input type="checkbox" id="trustOk" data-pchk="trust"'+(org.poc.trust?' checked':'')+'>De FG of CISO heeft deze informatie gezien en heeft geen bezwaar tegen de proef</label>';
 }
 const TRUST_ITEMS=[
@@ -3146,12 +3310,14 @@ function renderPoc(){
   let h='';
   if(trial)h+='<div class="card"><div class="head"><h3>Proefperiode</h3><span class="tag">dag '+trialDay(org)+' van '+POC_DAYS+' · tot '+fmtD(trialEnd(org))+'</span></div>'+
     '<div class="bar" style="height:6px"><i style="width:'+Math.round(100*okN/C.length)+'%;background:var(--ok)"></i></div>'+
-    '<ul class="checks">'+C.map(c=>'<li><span class="res '+(c.s==='ok'?'ok':c.s==='let'?'wait':'wait')+'">'+LBL[c.s]+'</span><span><b>'+esc(c.t)+'</b><span class="why">'+esc(c.w)+'</span></span></li>').join('')+'</ul>'+
+    (()=>{const GO=['pocStap2','pocStap2','pocStap2','pocStap2','pocStap3','pocStap4','pocStap4'],nx=C.findIndex(c=>c.s!=='ok');
+      return(nx>=0?'<div class="nextstep card" style="margin:10px 0"><span class="eyebrow small">Volgende stap</span><b>'+esc(C[nx].t)+'</b><span class="small">'+esc(C[nx].w)+'</span><div class="row">'+(nx===0&&!pocVal?'<label class="btn primary" for="pocFiles" style="cursor:pointer">Bestanden kiezen</label>':'<button class="btn primary" type="button" data-pocgo="'+GO[nx]+'">Ga naar deze stap</button>')+'</div></div>':'')+
+      '<ul class="checks">'+C.map((c,i)=>'<li><span class="res '+(c.s==='ok'?'ok':'wait')+'">'+LBL[c.s]+'</span><span><b>'+esc(c.t)+'</b><span class="why">'+esc(c.w)+'</span></span>'+(c.s!=='ok'?'<button class="linkbtn small" type="button" data-pocgo="'+GO[i]+'">Naar stap</button>':'')+'</li>').join('')+'</ul>'})()+
     '<div class="row"><button class="btn primary" type="button" data-goto="abonnement">Abonnement afsluiten</button><span class="small muted">'+(okN===C.length?'Alles is groen.':okN+' van '+C.length+' klaar. Je kunt ook afsluiten als nog niet alles groen is.')+' Alles wat je nu instelt blijft staan.</span></div></div>';
   h+='<div class="card"><div class="head"><h3>Stap 1. Bestanden aanleveren</h3>'+layerSwitch()+'</div>'+specHtml()+'</div>'+
-    '<div class="card"><div class="head"><h3>Stap 2. Bestanden controleren</h3><span class="tag">uitleg: '+({jij:'voor jou',fb:'voor functioneel beheer',it:'voor IT en auditor'}[pocLayer])+'</span></div>'+validateHtml()+'</div>';
-  if(trial)h+='<div class="card"><h3>Stap 3. Vergelijken met jullie huidige werkwijze</h3>'+compareHtml()+'</div>';
-  h+='<div class="card"><h3>'+(trial?'Stap 4. ':'')+'Zelf de veiligheid nagaan</h3><h4>Offline-test</h4>'+offlineHtml()+'<h4>Veiligheidsinformatie</h4>'+trustHtml()+'</div>';
+    '<div class="card" id="pocStap2"><div class="head"><h3>Stap 2. Bestanden controleren</h3><span class="tag">uitleg: '+({jij:'voor jou',fb:'voor functioneel beheer',it:'voor IT en auditor'}[pocLayer])+'</span></div>'+validateHtml()+'</div>';
+  if(trial)h+='<div class="card" id="pocStap3"><h3>Stap 3. Vergelijken met jullie huidige werkwijze</h3>'+compareHtml()+'</div>';
+  h+='<div class="card" id="pocStap4"><h3>'+(trial?'Stap 4. ':'')+'Zelf de veiligheid nagaan</h3><h4>Offline-test</h4>'+offlineHtml()+'<h4>Veiligheidsinformatie</h4>'+trustHtml()+'</div>';
   $('#pocBox').innerHTML=h;
 }
 async function pocLoad(files,scn){
@@ -3178,15 +3344,18 @@ async function pocHandoffStart(){
 async function pocRedry(){pocDry=await call('dry',{recept:pocRecept});org.poc.kwaliteit.poorten=pocDry.poorten.map(g=>({naam:g.naam,ok:g.ok,waarde:g.waarde,norm:g.norm}));saveOrgs();renderPoc()}
 
 /* ---------- Navigatie en events ---------- */
-const VIEWS=['meldingen','poc','signalen','assistent','rapport','inrichting','bronnen','controles','team','abonnement','sleutel','veiligheid'];
-function show(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'signalen';
+const VIEWS=['overzicht','opzoeken','meldingen','poc','signalen','assistent','rapport','inrichting','bronnen','controles','team','abonnement','sleutel','veiligheid'];
+function show(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overzicht';
   if(v==='team')renderTeam();if(v==='abonnement')renderBilling();if(v==='inrichting')renderSetup();if(v==='poc')renderPoc();if(v==='meldingen')renderMeldingen();if(v==='assistent')renderDirBox();
   currentView=v;VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);if(v==='veiligheid'){runSelfChecks();renderLog()}
-  document.querySelectorAll('nav.steps button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'))}
+  document.querySelectorAll('nav.steps button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
+  const nm=$('#navMore');nm.classList.toggle('cur',!!nm.querySelector('[data-view="'+v+'"]'));nm.open=false;
+  if(v==='overzicht')renderOverzicht();if(v==='opzoeken')renderOpzoeken();window.scrollTo(0,0)}
 window.addEventListener('hashchange',show);
 document.querySelector('nav.steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)location.hash=b.dataset.view});
 /* ---------- Proefperiode-events ---------- */
 $('#pocBox').addEventListener('click',async e=>{
+  const pg=e.target.closest('[data-pocgo]');if(pg){const el=document.getElementById(pg.dataset.pocgo);if(el){if(el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});const f=el.querySelector('button,label.btn,input');f&&f.focus({preventScroll:true})}return}
   const l=e.target.closest('[data-layer]');if(l){pocLayer=l.dataset.layer;renderPoc();return}
   const t=e.target.closest('[data-tpl]');if(t){const f=SPEC.bestanden.find(x=>x.id===t.dataset.tpl);pocCopy(templateCsv(f),'tplMsg-'+f.id);return}
   const b=e.target.closest('[data-breedadd]');if(b&&pocRecept){pocRecept.breed_afdelingen=[...new Set(pocRecept.breed_afdelingen.concat(b.dataset.breedadd))];log('Afdeling mag alles zien',b.dataset.breedadd);await pocRedry();return}
@@ -3215,6 +3384,8 @@ window.addEventListener('online',()=>{if(currentView==='poc')renderPoc()});
 window.addEventListener('offline',()=>{if(currentView==='poc')renderPoc()});
 
 
+$('#soortSel').addEventListener('change',e=>{soort=e.target.value;openId=null;renderChips();renderTable()});
+$('#zoekInp').addEventListener('input',e=>{zoekQ=e.target.value.trim();openId=null;renderChips();renderTable()});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.clearEmp){empFilter=null;renderChips();renderTable();return}filter=b.dataset.f;renderChips();renderTable()});
 $('#modeSig').addEventListener('click',()=>{viewMode='signaal';empFilter=null;renderChips();renderTable()});
 $('#modeEmp').addEventListener('click',()=>{viewMode='medewerker';empFilter=null;openId=null;renderChips();renderTable()});
@@ -3256,12 +3427,23 @@ $('#btnWipe').addEventListener('click',async()=>{
   await lock('Sessie gewist.');
   try{worker.terminate()}catch(_){}
   Object.keys(pend).forEach(k=>delete pend[k]);
-  startWorker();meta={};files={};signals=[];stats={};heat=null;openId=null;dataReadyAt=null;reviews={};pseudo=new Map();recepten=[];archief={};maanden={};uitz=[];herstel=null;dkRaw=null;herstelWrap=null;herstelShow=null;
+  startWorker();meta={};files={};signals=[];stats={};heat=null;openId=null;dataReadyAt=null;reviews={};pseudo=new Map();recepten=[];archief={};maanden={};uitz=[];herstel=null;dkRaw=null;herstelWrap=null;herstelShow=null;localDirty=false;savedSig='0|2|0|0';pendingV={};ZK={mode:'patient',res:null,err:'',reden:'',note:'',q:''};
   $('#dataNote').textContent='Sessie gewist. Laad na ontgrendelen opnieuw bronnen.';
 });
-$('#sigBody').addEventListener('click',e=>{if(e.target.closest('select,textarea,input,label'))return;const tr=e.target.closest('tr.sig');if(!tr)return;
+$('#sigBody').addEventListener('click',async e=>{
+  const ov=e.target.closest('[data-ov]');if(ov){setOordeel(ov.dataset.oid,ov.dataset.ov);return}
+  const cm=e.target.closest('[data-commit]');if(cm){const id=cm.dataset.commit;if(pendingV[id]!=null){if(!noteOk(id))return;commitOordeel(id,pendingV[id]);renderTiles();renderChips();renderReport()}if(cm.dataset.next==='1')gotoSig(id,1);else renderTable();return}
+  const nv=e.target.closest('[data-nav]');if(nv){gotoSig(openId,+nv.dataset.nav);return}
+  const lg=e.target.closest('[data-lgcopy]');if(lg){const sg=signals.find(x=>x.id===lg.dataset.lgcopy);try{await navigator.clipboard.writeText(vraagLG(sg));$('#lg-'+sg.id).textContent='Gekopieerd. Plak in een mail of Teams-bericht.'}catch(_){$('#lg-'+sg.id).textContent='Kopiëren lukte niet.'}log('Vraag aan leidinggevende gekopieerd',sg.rule+' · '+empPseudo(sg.gebruiker));return}
+  if(e.target.closest('select,textarea,input,label,button,summary,details'))return;const tr=e.target.closest('tr.sig');if(!tr)return;
   if(tr.dataset.emp){empFilter=tr.dataset.emp;viewMode='signaal';filter='alle';openId=null;renderChips();renderTable();log('Medewerker bekeken',empPseudo(empFilter));return}
   openId=openId===tr.dataset.id?null:tr.dataset.id;renderTable()});
+document.addEventListener('keydown',e=>{if(currentView!=='signalen'||locked||!session)return;const t=e.target;if(t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const fr=t.closest&&t.closest('tr.sig[data-id]'),id=openId||(fr&&fr.dataset.id);
+  if(e.key==='j'||e.key==='J'){e.preventDefault();gotoSig(id||null,1);return}
+  if(e.key==='k'||e.key==='K'){e.preventDefault();if(id)gotoSig(id,-1);return}
+  if(e.key==='Escape'&&openId){const o=openId;openId=null;renderTable();const r=document.querySelector('tr.sig[data-id="'+o+'"]');r&&r.focus();return}
+  if(id&&['1','2','3'].includes(e.key)){e.preventDefault();const v={1:'terecht',2:'onterecht',3:'onderzoek'}[e.key];if(setOordeel(id,v)&&openId===id)renderTable()}});
 $('#sigBody').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.sig')){e.preventDefault();const id=e.target.dataset.id;openId=openId===id?null:id;renderTable();const r=document.querySelector('tr.sig[data-id="'+id+'"]');r&&r.focus()}});
 $('#sigBody').addEventListener('change',e=>{
   const fi=e.target.closest('[data-fid]');
@@ -3272,15 +3454,10 @@ $('#sigBody').addEventListener('change',e=>{
     reviews[id]=Object.assign({},r,{f,h:k==='mt'?hist(r,'maatregel',''):hist(r,'afhandeling',(FL[k]||k)+': '+fv)});const sg=signals.find(x=>x.id===id);
     log('Vervolg bijgewerkt',(sg?sg.rule+' · '+empPseudo(sg.gebruiker)+' · ':'')+({fg:'FG',lg:'leidinggevende',dl:'datalekafweging',mt:'maatregel',af:'afgesloten'}[k])+': '+(fi.type==='checkbox'?(fi.checked?'ja':'nee'):fi.value));
     renderTiles();renderChips();renderReport();if(k==='af'||k==='dl')renderTable();return}
-  const s=e.target.closest('select.oordeel');if(!s)return;const id=s.dataset.id,prev=reviews[id]||{};
-  if((s.value==='onterecht'||s.value==='onderzoek')&&!(prev.n&&prev.n.trim().length>=5)){s.value=prev.v||'';needNote=id;openId=id;renderTable();const ta=document.getElementById('n-'+id);ta&&ta.focus();return}
-  needNote=null;
-  reviews[id]=Object.assign({},prev,{v:s.value,by:myId||'lokaal',at:Date.now(),h:hist(prev,'oordeel',s.value?OORDEEL[s.value]:'terug naar nog bekijken')});if(!s.value){delete reviews[id].by;delete reviews[id].at}
-  const sg=signals.find(x=>x.id===id);
-  log('Oordeel vastgelegd',(sg?sg.rule+' · '+empPseudo(sg.gebruiker)+' · ':'')+(OORDEEL[s.value]||'teruggezet naar te beoordelen'));
-  renderSignals();renderReport();
+  const s=e.target.closest('select.oordeel[data-id]');if(!s)return;setOordeel(s.dataset.id,s.value);
 });
-$('#sigBody').addEventListener('input',e=>{const t=e.target.closest('textarea[data-note]');if(t){const id=t.dataset.note,r0=reviews[id]||{};reviews[id]=Object.assign({},r0,{n:t.value,h:hist(r0,'toelichting','')});scheduleSave();return}
+$('#sigBody').addEventListener('input',e=>{const t=e.target.closest('textarea[data-note]');if(t){const id=t.dataset.note,r0=reviews[id]||{};reviews[id]=Object.assign({},r0,{n:t.value,h:hist(r0,'toelichting','')});scheduleSave();
+    if(pendingV[id]!=null)document.querySelectorAll('[data-commit="'+id+'"]').forEach(b=>b.disabled=!noteOk(id));return}
   const m=e.target.closest('input[data-fk="mt"]');if(m){const id=m.dataset.fid,r=reviews[id];if(r){reviews[id]=Object.assign({},r,{f:Object.assign({},r.f,{mt:m.value}),h:hist(r,'maatregel','')});scheduleSave()}}});
 
 $('#sources').addEventListener('change',e=>{

@@ -1,0 +1,41 @@
+// Gebruiksvriendelijkheid: overzicht, beoordelen met volgende, sneltoetsen, zoeken, opzoeken, niet-bewaard-waarschuwing
+const H=require('./harness');const {sleep}=H;
+const obs=(stap,ok,wat)=>console.log((ok===true?'PASS':ok===false?'FAIL':'NOTE')+' | '+stap+' | '+(wat||''));
+(async()=>{
+const dom=H.setup(),w=dom.window,d=w.document,$=s=>d.querySelector(s),$$=s=>[...d.querySelectorAll(s)];
+const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));const key=k=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,bubbles:true}));
+const waitFor=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){try{if(f())return true}catch(_){}await sleep(50)}return false};
+const txt=s=>($(s)||{}).textContent||'';const input=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('input',{bubbles:true}))};
+await sleep(300);click($('[data-act="demo"]'));await waitFor(()=>!$('#app').hidden&&w.eval('signals.length')>0,15000);await sleep(200);
+obs('Landt op Overzicht met volgende stap',w.eval('currentView')==='overzicht'&&/Beoordeel \d+ signalen/.test(txt('#ovBox'))&&/Schatting/.test(txt('#ovBox')),txt('#ovBox .nextstep h2'));
+obs('Maandstappen en maanden zichtbaar',$$('#ovBox ol.mstep li').length===4&&$$('#ovBox .mcell').length===12,'');
+obs('Navigatie: werk voorop, beheer in menu',$$('nav.steps > button').map(b=>b.textContent).slice(0,5).join(',')==='Overzicht,Signalen,Rapport,Bron koppelen,Opzoeken'&&!!$('#navMore [data-view="team"]'),'');
+w.eval("clearTimeout(vaultTimer);vaultDirty=false;db=null;setVault('none','Opslag niet beschikbaar: oordelen blijven alleen in dit tabblad')");
+click($('[data-ovgo="sig-open"]'));await sleep(100);const first=w.eval('openId');
+obs('Begin met beoordelen opent het eerste signaal',w.eval('currentView')==='signalen'&&!!first&&!!$('#sigBody tr.detail .dact'),'');
+key('2');await sleep(50);obs('Sneltoets 2 zonder toelichting: keuze wacht',w.eval(`pendingV['${first}']`)==='onterecht'&&!(w.eval('reviews')[first]||{}).v&&$$('[data-commit="'+first+'"]').every(b=>b.disabled),'');
+input($('#n-'+first),'Navraag gedaan, geen reden gevonden');await sleep(20);obs('Knoppen aan na toelichting',$$('[data-commit="'+first+'"]').every(b=>!b.disabled),'');
+click($('[data-commit="'+first+'"][data-next="1"]'));await sleep(80);
+obs('Vastleggen en volgende',w.eval('reviews')[first].v==='onterecht'&&w.eval('openId')&&w.eval('openId')!==first,'naar '+w.eval('openId'));
+const second=w.eval('openId');key('1');await sleep(80);obs('Sneltoets 1 legt vast en gaat door',w.eval('reviews')[second].v==='terecht'&&w.eval('openId')!==second,'');
+key('Escape');await sleep(30);obs('Esc sluit het signaal',!w.eval('openId'),'');
+obs('Vraag aan leidinggevende beschikbaar bij niet in orde',(()=>{w.eval(`filter='alle';openId='${first}';renderTable()`);return !!$('[data-lgcopy="'+first+'"]')&&!/P·|patiëntnummer/.test(w.eval(`vraagLG(signals.find(s=>s.id==='${first}'))`).replace('Dit bericht bevat bewust geen patiëntgegevens.',''))})(),'');
+obs('Uitzondering achter een knop',!!$('#sigBody details.uxd')&&!$('#sigBody details.uxd').open,'');
+w.eval("openId=null;filter='alle';renderTable()");const sel=$('#soortSel');sel.value='R7';sel.dispatchEvent(new w.Event('change',{bubbles:true}));await sleep(30);
+obs('Filter op soort',$$('#sigBody tr.sig').length>0&&w.eval('visible().every(s=>s.rule==="R7")'),$$('#sigBody tr.sig').length+' rijen');
+sel.value='';sel.dispatchEvent(new w.Event('change',{bubbles:true}));input($('#zoekInp'),'Geriatrie');await sleep(30);
+obs('Zoeken in signalen',w.eval('visible().length')>0&&w.eval("visible().every(s=>/Geriatrie/.test((AFD[s.afdeling]||s.afdeling)+' '+s.detail+' '+s.functie))"),w.eval('visible().length')+' treffers');
+input($('#zoekInp'),'');
+obs('Waarschuwing: oordelen nog niet opgeslagen',w.eval('localDirty')===true&&/alleen in dit tabblad/.test(txt('#v-signalen .savewarn-slot'))&&/niet opgeslagen/.test(txt('#vaultTop')),txt('#vaultTop'));
+const ev=new w.Event('beforeunload',{cancelable:true});w.dispatchEvent(ev);obs('Waarschuwing bij sluiten van het tabblad',ev.defaultPrevented,'');
+// opzoeken
+w.location.hash='opzoeken';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(50);
+const pat=w.eval('signals.find(s=>s.patient).patient');click($('#zkForm button[type=submit]'));await sleep(30);obs('Opzoeken vraagt eerst wie en waarom',/Vul in/.test(txt('#zkBox')),'');
+$('#zkQ').value=pat;$('#zkReden').value='Verzoek van de patiënt';$('#zkNote').value='Brief van 3 november';$('#zkForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await waitFor(()=>w.eval('ZK.res'),5000);
+obs('Inzages van één patiënt',w.eval('ZK.res.total')>0&&/Inzages in dit dossier/.test(txt('#zkBox'))&&w.eval("logbook.some(x=>x.a==='Opgezocht'&&/Verzoek van de patiënt/.test(x.d))"),w.eval('ZK.res.total')+' inzages, gelogd');
+obs('Geen namen zonder reden',!w.eval('showNames')&&/M·/.test(txt('#zkBox table')),'');
+let saved=null;const orig=w.claude.use;w.claude.use=async n=>n==='downloads'?{save:async o=>{saved=o;return{status:'saved'}}}:orig(n);click($('#zkExport'));await waitFor(()=>saved,4000);
+const rd=b=>new Promise(r=>{const f=new w.FileReader();f.onload=()=>r(f.result);f.readAsText(b)});const csv=saved?await rd(saved.data):'';
+obs('Overzicht voor de patiënt zonder namen',saved&&/functie;afdeling/.test(csv)&&!w.eval('signals').some(s=>s.naam&&csv.includes(s.naam)),saved?saved.filename:'-');
+obs('Console',H.errors.length===0,H.errors.slice(0,3).join(' | ')||'geen fouten');
+process.exit(0)})().catch(e=>{console.log('HARNESS FOUT',e);process.exit(1)});
