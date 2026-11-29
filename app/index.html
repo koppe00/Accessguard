@@ -722,19 +722,50 @@ function generate(days){
   return {inzages:ins,contacten:con,patienten:pat,medewerkers:med,autorisaties:aut};
 }
 
-function parseCsv(text){
-  text=text.replace(/^﻿/,'');
-  const first=text.split(/\r?\n/,1)[0];
-  const delim=[';',',','\t','|'].map(d=>[d,first.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0];
-  const rows=[];let row=[],f='',q=false;
-  for(let i=0;i<text.length;i++){const c=text[i];
-    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
-    else if(c==='"')q=true;else if(c===delim){row.push(f);f=''}
-    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
-    else f+=c}
-  if(f!==''||row.length){row.push(f);rows.push(row)}
-  const ne=rows.filter(r=>r.some(x=>x.trim()!==''));
-  return{headers:(ne[0]||[]).map(h=>h.trim()),rows:ne.slice(1)};
+/* Inlezen in delen: het bestand wordt in blokken gelezen en direct omgezet in regels.
+   Waarden die vaak terugkomen (medewerkers, acties, afdelingen) worden maar één keer bewaard. */
+function CsvParser(){this.rows=[];this.headers=null;this.row=[];this.f='';this.q=false;this.qq=false;this.cr=false;this.D=null;this.head='';this.maps=[];this.n=0}
+CsvParser.prototype.cell=function(){let v=this.f;this.f='';const c=this.row.length,m=this.maps[c]||(this.maps[c]=new Map());const x=m.get(v);if(x!==undefined)v=x;else if(m.size<60000)m.set(v,v);this.row.push(v)};
+CsvParser.prototype.eol=function(){const r=this.row;this.row=[];let leeg=true;for(let k=0;k<r.length;k++)if(r[k].trim()!==''){leeg=false;break}if(leeg)return;if(!this.headers){this.headers=r.map(h=>h.trim());this.maps=[];return}this.rows.push(r.slice());this.n++};
+CsvParser.prototype.push=function(s){
+  if(this.D===null){this.head+=s;const nl=this.head.search(/[\r\n]/);if(nl<0&&this.head.length<1e6)return;s=this.head.replace(/^﻿/,'');this.head='';const first=nl<0?s:s.slice(0,s.search(/[\r\n]|$/));this.D=[';',',','\t','|'].map(d=>[d,first.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0].charCodeAt(0)}
+  if(!s)return;
+  if(this.cr){this.cr=false;if(s.charCodeAt(0)===10)s=s.slice(1)}
+  if(this.qq){this.qq=false;if(s.charCodeAt(0)===34){this.f+='"';s=s.slice(1)}else this.q=false}
+  const n=s.length,D=this.D;let i=0,st=0;
+  while(i<n){
+    if(this.q){const j=s.indexOf('"',i);if(j<0){this.f+=s.slice(i);i=st=n;break}
+      this.f+=s.slice(i,j);if(j+1>=n){this.qq=true;i=st=n;break}
+      if(s.charCodeAt(j+1)===34){this.f+='"';i=j+2}else{this.q=false;i=j+1}st=i;continue}
+    const c=s.charCodeAt(i);
+    if(c===D){this.f+=s.slice(st,i);this.cell();st=++i}
+    else if(c===10||c===13){this.f+=s.slice(st,i);this.cell();this.eol();if(c===13){if(i+1<n){if(s.charCodeAt(i+1)===10)i++}else this.cr=true}st=++i}
+    else if(c===34&&st===i&&this.f===''){this.q=true;st=++i}
+    else i++}
+  if(st<n)this.f+=s.slice(st,n)};
+CsvParser.prototype.end=function(){if(this.D===null){const h=this.head;this.head='';this.D=-1;if(h){this.D=null;this.push(h+'\n')}}if(this.f!==''||this.row.length){this.cell();this.eol()}this.maps=[];return{headers:this.headers||[],rows:this.rows}};
+function parseCsv(text){const P=new CsvParser();P.push(text);return P.end()}
+
+/* Tekenset bepalen uit de eerste bytes: UTF-8, UTF-16 (Excel "Unicode-tekst") of Windows-1252 (oudere exports). */
+function sniffEnc(b){
+  if(b[0]===0xFF&&b[1]===0xFE)return'utf-16le';if(b[0]===0xFE&&b[1]===0xFF)return'utf-16be';
+  try{new TextDecoder('utf-8',{fatal:true}).decode(b.subarray(0,Math.min(b.length,1<<20)),{stream:true});return'utf-8'}catch(e){return'windows-1252'}
+}
+let PROG=null;
+async function streamText(file,onChunk){
+  const total=file.size||0;let done=0,dec=null,next=8<<20;
+  const feed=b=>{if(!dec){const enc=sniffEnc(b);dec=new TextDecoder(enc);ENC_SEEN=enc}done+=b.length;onChunk(dec.decode(b,{stream:true}));if(PROG&&done>=next){next=done+(8<<20);PROG(done,total)}};
+  if(file.stream){const rd=file.stream().getReader();for(;;){const {done:d,value}=await rd.read();if(d)break;feed(value)}}
+  else{const ab=new Uint8Array(await file.arrayBuffer());for(let o=0;o<ab.length;o+=1<<20)feed(ab.subarray(o,o+(1<<20)))}
+  if(dec)onChunk(dec.decode());if(PROG)PROG(total,total);
+}
+let ENC_SEEN=null;
+async function readCsvFile(file){const P=new CsvParser();await streamText(file,t=>P.push(t));const r=P.end();r.tekenset=ENC_SEEN;return r}
+async function readTable(f){
+  if(f.text!=null&&!f.file)return parseCsv(f.text);
+  const name=String(f.name||'').toLowerCase(),ext=name.split('.').pop();
+  if(typeof readOther==='function'){const r=await readOther(f.file,ext);if(r)return r}
+  return readCsvFile(f.file);
 }
 const BOOLS=new Set(['0','1','ja','nee','j','n','true','false','yes','no','y','waar','onwaar']);
 function profile(p){
@@ -1301,15 +1332,16 @@ function validateSpec(spec){
   out.bestanden=Object.fromEntries(Object.entries(B).map(([k,v])=>{const c=Object.assign({},v);delete c.col;return[k,c]}));
   return out;
 }
-self.onmessage=e=>{
+self.onmessage=async e=>{
   const {rid,type,p}=e.data;let res;
+  PROG=(done,total)=>self.postMessage({rid,prog:{done,total}});
   try{
     if(type==='demo'){const t=performance.now();D=generate(p.days);META={};for(const k in D)META[k]={src:'demo',name:'Demodata',rows:D[k].length};RAW={};res={meta:META,ms:Math.round(performance.now()-t)}}
-    else if(type==='file'){const parsed=parseCsv(p.text);RAW[p.k]={name:p.name,...parsed};const prof=profile(parsed);const g=guess(parsed.headers,FIELDS[p.k],prof);res={headers:parsed.headers,rows:parsed.rows.length,map:g.map,how:g.how,prof}}
+    else if(type==='file'){const parsed=await readTable(p);RAW[p.k]={name:p.name,...parsed};const prof=profile(parsed);const g=guess(parsed.headers,FIELDS[p.k],prof);res={headers:parsed.headers,rows:parsed.rows.length,map:g.map,how:g.how,prof}}
     else if(type==='apply'){res=apply(p.k,p.map)}
     else if(type==='run'){const t=performance.now();res=run(p.cfg);res.ms=Math.round(performance.now()-t)}
     else if(type==='scn_load'){SRC=genScenario(p.id);res={tabellen:Object.entries(SRC).map(([n,t])=>({tabel:n,regels:t.rows.length,kolommen:t.headers}))}}
-    else if(type==='scn_files'){SRC={};p.files.forEach(f=>{SRC[f.name]=parseCsv(f.text)});res={tabellen:Object.entries(SRC).map(([n,t])=>({tabel:n,regels:t.rows.length,kolommen:t.headers}))}}
+    else if(type==='scn_files'){SRC={};for(const f of p.files){SRC[f.name]=await readTable(f)}res={tabellen:Object.entries(SRC).map(([n,t])=>({tabel:n,regels:t.rows.length,kolommen:t.headers}))}}
     else if(type==='survey'){res=survey()}
     else if(type==='validate'){res=validateSpec(p.spec)}
     else if(type==='dry'){const t=performance.now();res=dryRun(p.recept);res.ms=Math.round(performance.now()-t)}
@@ -1319,8 +1351,8 @@ self.onmessage=e=>{
     else if(type==='auto'){res=autoRecipe()}
     else if(type==='report'){res=structReport(p)}
     else if(type==='rleak'){res=reportLeak(p.text,p.allow)}
-    self.postMessage({rid,ok:true,res});
-  }catch(err){self.postMessage({rid,ok:false,error:String(err&&err.message||err)})}
+    PROG=null;self.postMessage({rid,ok:true,res});
+  }catch(err){PROG=null;self.postMessage({rid,ok:false,error:String(err&&err.message||err)})}
 };
 </script>
 
@@ -1363,11 +1395,14 @@ const SCHEMA={
 const DEMO_KEY='demo-wachtzin-vervang-mij-in-productie';
 
 let worker,rid=0;const pend={};
+let onProg=null;
+const pctTxt=p=>p.total?Math.min(100,Math.round(100*p.done/p.total))+'% van '+(p.total>=1<<20?(p.total/1048576).toFixed(0)+' MB':Math.ceil(p.total/1024)+' kB'):'';
+const asFiles=fl=>fl.map(f=>({name:f.name,file:f,size:f.size}));
 function call(type,p){return new Promise((res,rej)=>{const id=++rid;pend[id]={res,rej};worker.postMessage({rid:id,type,p})})}
 function startWorker(){
   const src=$('#engineSrc').textContent;
   worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
-  worker.onmessage=e=>{const {rid:id,ok,res,error}=e.data;const h=pend[id];if(!h)return;delete pend[id];ok?h.res(res):h.rej(new Error(error))};
+  worker.onmessage=e=>{if(e.data.prog){try{onProg&&onProg(e.data.prog)}catch(x){}return}const {rid:id,ok,res,error}=e.data;const h=pend[id];if(!h)return;delete pend[id];ok?h.res(res):h.rej(new Error(error))};
 }
 
 let meta={},files={},signals=[],stats={},heat=null,reviews={},filter='alle',sortBy='score',showNames=false,openId=null,busy=false,lastMs=0;
@@ -1856,7 +1891,8 @@ async function chooseSource(id,label,files){
   if(asst.running)return;
   document.querySelectorAll('.scnbtn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scn===id)));
   $('#agentState').textContent='Bestanden inlezen…';
-  try{asst.overview=id?await call('scn_load',{id}):await call('scn_files',{files});asst.label=label;
+  onProg=p=>{$('#agentState').textContent='Bestanden inlezen… '+pctTxt(p)};
+  try{try{asst.overview=id?await call('scn_load',{id}):await call('scn_files',{files})}finally{onProg=null}asst.label=label;
     renderOverview(asst.overview);resetAgentUi();await renderAiPreview();
     $('#btnAgent').disabled=false;$('#btnLib').disabled=false;$('#btnDemoAgent').disabled=false;if(aiAvail==null)await checkAi();$('#agentState').textContent='Klaar om te koppelen.';$('#agentTag').textContent=label;
     log('Bron gekozen om te koppelen',label);
@@ -2544,7 +2580,7 @@ function fbPanel(){
     '<div class="row"><button class="btn primary" type="button" data-pact="fbsend">'+(fb.status==='verstuurd'?'Mail opnieuw versturen':'Mail versturen')+'</button><button class="btn" type="button" data-pact="fbcopy">Kopieer mail</button><span class="small" id="fbMsg" role="status">'+(fb.status==='verstuurd'?'Verstuurd naar '+esc(fb.naam)+' op '+fmtD(fb.sentAt)+' (demo).':'')+'</span></div>';
 }
 function validateHtml(){
-  let h='<div class="row"><label class="btn" for="pocFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="pocFiles" multiple accept=".csv,.txt,text/csv" style="position:absolute;left:-9999px"><button class="btn" type="button" data-pact="oefen">Oefenen: standaardformaat</button><button class="btn" type="button" data-pact="oefenhix">Oefenen: export zoals uit een EPD</button><button class="btn" type="button" data-pact="oefenepic">Oefenen: Engelstalige export</button><span class="busy">'+esc(pocMsg)+'</span></div>'+
+  let h='<div class="row"><label class="btn" for="pocFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="pocFiles" multiple accept=".csv,.txt,text/csv" style="position:absolute;left:-9999px"><button class="btn" type="button" data-pact="oefen">Oefenen: standaardformaat</button><button class="btn" type="button" data-pact="oefenhix">Oefenen: export zoals uit een EPD</button><button class="btn" type="button" data-pact="oefenepic">Oefenen: Engelstalige export</button><span class="busy" id="pocBusyMsg" role="status">'+esc(pocMsg)+'</span></div>'+
     '<p class="small muted">Net als een bestand openen in Excel: de browser leest het bestand op deze computer. Er wordt niets geüpload of verstuurd. De oefenbestanden zijn verzonnen.</p>'+trailHtml('poc')+'';
   if(!pocVal)return h;
   const F=valFindings(pocVal),n={fout:0,let:0,ok:0};F.forEach(f=>n[f.lvl]++);
@@ -2624,7 +2660,8 @@ function renderPoc(){
 async function pocLoad(files,scn){
   pocBusy=true;pocMsg='Bestanden controleren…';pocDry=null;pocRecept=null;pocLinked=null;pocSrc={files,scn:scn||'D'};renderPoc();
   try{
-    if(files)await call('scn_files',{files});else await call('scn_load',{id:scn||'D'});
+    onProg=p=>{const el=document.getElementById('pocBusyMsg');if(el)el.textContent='Bestanden inlezen… '+pctTxt(p)};
+    try{if(files)await call('scn_files',{files});else await call('scn_load',{id:scn||'D'})}finally{onProg=null}
     pocVal=await call('validate',{spec:SPEC});
     const F=valFindings(pocVal),fouten=F.filter(f=>f.lvl==='fout').length;
     if(pocVal.recept){pocRecept=pocVal.recept;pocDry=await call('dry',{recept:pocRecept})}
@@ -2672,7 +2709,7 @@ $('#pocBox').addEventListener('click',async e=>{
 });
 $('#pocBox').addEventListener('change',async e=>{
   const t=e.target;
-  if(t.id==='pocFiles'){const fl=[...t.files];if(!fl.length)return;trailOpen(fl,'poc');const texts=await Promise.all(fl.map(f=>f.text().then(text=>({name:f.name,text}))));await pocLoad(texts);return}
+  if(t.id==='pocFiles'){const fl=[...t.files];if(!fl.length)return;trailOpen(fl,'poc');await pocLoad(asFiles(fl));return}
   if(t.dataset.pchk){org.poc[t.dataset.pchk]=t.checked;if(t.dataset.pchk==='offline'&&t.checked)org.poc.offlineBy=session.name;saveOrgs();log(t.dataset.pchk==='trust'?'Veiligheidsinformatie besproken':'Offline-test bevestigd',t.checked?'ja':'nee');renderPoc();return}
   if(t.dataset.cmp){org.poc.vergelijk[t.dataset.cmp]=t.value===''?'':Number(t.value);saveOrgs();log('Vergelijking bijgewerkt',t.dataset.cmp+': '+t.value);renderPoc();return}
 });
@@ -2751,7 +2788,7 @@ $('#sigBody').addEventListener('input',e=>{const t=e.target.closest('textarea[da
 $('#sources').addEventListener('change',e=>{
   const inp=e.target.closest('input[type=file]');
   if(inp){const k=inp.dataset.src,file=inp.files[0];if(!file)return;trailOpen([file],'bestanden');
-    const rd=new FileReader();rd.onload=async()=>{try{const r=await call('file',{k,name:file.name,text:rd.result});files[k]=Object.assign({name:file.name},r);renderSources()}catch(err){alertMsg(k,err.message)}};rd.readAsText(file);return}
+    (async()=>{try{const r=await call('file',{k,name:file.name,file});files[k]=Object.assign({name:file.name},r);renderSources()}catch(err){alertMsg(k,err.message)}})();return}
   const sel=e.target.closest('select[data-map]');
   if(sel){const f=files[sel.dataset.map];f.map[sel.dataset.field]=sel.value===''?null:+sel.value;f.how[sel.dataset.field]='handmatig'}
 });
@@ -2762,7 +2799,7 @@ $('#sources').addEventListener('click',async e=>{const b=e.target.closest('[data
     await runChecks()}catch(err){alertMsg(k,err.message)}});
 $('#btnDemo').addEventListener('click',()=>loadDemo(+$('#demoDays').value));
 $('#scnList').addEventListener('click',e=>{const b=e.target.closest('.scnbtn');if(b){trailOpen([],'oefen');chooseSource(b.dataset.scn,b.querySelector('b').textContent)}});
-$('#ownFiles').addEventListener('change',async e=>{const fl=[...e.target.files];if(!fl.length)return;trailOpen(fl,'bron');const texts=await Promise.all(fl.map(f=>f.text().then(text=>({name:f.name,text}))));chooseSource(null,'Eigen exports ('+fl.length+' bestanden)',texts)});
+$('#ownFiles').addEventListener('change',async e=>{const fl=[...e.target.files];if(!fl.length)return;trailOpen(fl,'bron');chooseSource(null,'Eigen exports ('+fl.length+' bestanden)',asFiles(fl))});
 $('#btnAgent').addEventListener('click',runAgent);
 $('#btnLib').addEventListener('click',libOnly);
 $('#btnDemoAgent').addEventListener('click',simulateAgent);
@@ -2880,4 +2917,5 @@ $('#itPill').addEventListener('click',()=>{location.hash='inrichting'});
   await initPlatform();
 })();
 </script>
+
 </body></html>
