@@ -9,7 +9,7 @@ const txt=s=>($(s)||{}).textContent||'';const input=(el,v)=>{el.value=v;el.dispa
 await sleep(300);click($('[data-act="demo"]'));await waitFor(()=>!$('#app').hidden&&w.eval('signals.length')>0,15000);await sleep(200);
 obs('Landt op Overzicht met volgende stap',w.eval('currentView')==='overzicht'&&/Beoordeel \d+ signalen/.test(txt('#ovBox'))&&/Schatting/.test(txt('#ovBox')),txt('#ovBox .nextstep h2'));
 obs('Maandstappen en maanden zichtbaar',$$('#ovBox ol.mstep li').length===4&&$$('#ovBox .mcell').length===12,'');
-obs('Navigatie: werk voorop, beheer in menu',$$('nav.steps > button').map(b=>b.textContent).slice(0,5).join(',')==='Overzicht,Signalen,Rapport,Bron koppelen,Opzoeken'&&!!$('#navMore [data-view="team"]'),'');
+obs('Navigatie: werk voorop, beheer in menu',$$('nav.steps > button').map(b=>b.textContent).slice(0,5).join(',')==='Overzicht,Signalen,Rapport,Bestanden inlezen,Opzoeken'&&!!$('#navMore [data-view="team"]'),'');
 w.eval("clearTimeout(vaultTimer);vaultDirty=false;db=null;setVault('none','Opslag niet beschikbaar: oordelen blijven alleen in dit tabblad')");
 click($('[data-ovgo="sig-open"]'));await sleep(100);const first=w.eval('openId');
 obs('Begin met beoordelen opent het eerste signaal',w.eval('currentView')==='signalen'&&!!first&&!!$('#sigBody tr.detail .dact'),'');

@@ -1,12 +1,18 @@
 {
  "bestand": "app/index.html",
  "actueel": {
-  "versie": "2026.11.29.2",
+  "versie": "2026.11.29.3",
   "datum": "2026-11-29",
-  "sha256": "fc351286e9058497b15478123e3065d73fb9d800d7259aa87dc4fcb3f696564f",
-  "bytes": 407597
+  "sha256": "f304e1cda1f3be27a42bfe720923fb8e73f62522b8bb2ba9699e8cc2801b3687",
+  "bytes": 413289
  },
  "eerder": [
+  {
+   "versie": "2026.11.29.2",
+   "datum": "2026-11-29",
+   "sha256": "fc351286e9058497b15478123e3065d73fb9d800d7259aa87dc4fcb3f696564f",
+   "bytes": 407597
+  },
   {
    "versie": "2026.11.29",
    "datum": "2026-11-29",
