@@ -328,7 +328,7 @@ fieldset.prep legend{padding:0 4px}
       </div>
       <p class="small muted">Deze oefenbestanden zijn verzonnen. Ze lijken niet op de bestanden van een echte leverancier.</p>
       <p class="small">Of open je eigen exportbestanden van deze computer (meerdere tegelijk kan). Ze worden in deze browser gelezen, niet geüpload.</p>
-      <div class="row"><label class="btn" for="ownFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="ownFiles" multiple accept=".csv,.txt,text/csv" style="position:absolute;left:-9999px"></div>
+      <div class="row"><label class="btn" for="ownFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="ownFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"></div>
       <div id="srcOverview"></div>
     </div>
 
@@ -762,11 +762,144 @@ async function streamText(file,onChunk){
 let ENC_SEEN=null;
 async function readCsvFile(file){const P=new CsvParser();await streamText(file,t=>P.push(t));const r=P.end();r.tekenset=ENC_SEEN;return r}
 async function readTable(f){
-  if(f.text!=null&&!f.file)return parseCsv(f.text);
-  const name=String(f.name||'').toLowerCase(),ext=name.split('.').pop();
-  if(typeof readOther==='function'){const r=await readOther(f.file,ext);if(r)return r}
-  return readCsvFile(f.file);
+  let r;
+  if(f.text!=null&&!f.file)r=parseCsv(f.text);
+  else{const ext=String(f.name||'').toLowerCase().split('.').pop();r=await readOther(f.file,ext);if(!r)r=await readCsvFile(f.file)}
+  if(r.multi)r.multi.forEach(([,t])=>joinDateTime(t));else joinDateTime(r);
+  return r;
 }
+function putTables(name,r){if(r.multi)r.multi.forEach(([n,t])=>{SRC[name+' › '+n]=t});else SRC[name]=r}
+const tabInfo=()=>Object.entries(SRC).map(([n,t])=>({tabel:n,regels:t.rows.length,kolommen:t.headers,afgeleid:t.afgeleid||null,tekenset:t.tekenset||null}));
+
+/* ---------- Andere bronformaten: Excel (.xlsx), JSON, NDJSON en FHIR (AuditEvent, Encounter) ---------- */
+async function eachText(st,cb){const rd=st.getReader(),dec=new TextDecoder();for(;;){const {done,value}=await rd.read();if(done)break;cb(dec.decode(value,{stream:true}))}cb(dec.decode())}
+async function wholeText(st){let s='';await eachText(st,t=>{s+=t});return s}
+async function eachElem(st,close,fn){let buf='';await eachText(st,t=>{buf+=t;const k=buf.lastIndexOf(close);if(k<0)return;fn(buf.slice(0,k+close.length));buf=buf.slice(k+close.length)});if(buf)fn(buf)}
+const xd=s=>s.indexOf('&')<0?s:s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,(m,e)=>e[0]==='#'?String.fromCodePoint(e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):+e.slice(1)):({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"})[e.toLowerCase()]);
+const xattr=(a,n)=>{const m=a.match(new RegExp('(?:^|\\s)'+n+'="([^"]*)"'));return m?xd(m[1]):null};
+async function unzip(file){
+  const size=file.size,tl=Math.min(size,65557),tail=new Uint8Array(await file.slice(size-tl).arrayBuffer());
+  let e=-1;for(let i=tail.length-22;i>=0;i--)if(tail[i]===0x50&&tail[i+1]===0x4b&&tail[i+2]===5&&tail[i+3]===6){e=i;break}
+  if(e<0)throw new Error('Dit bestand is geen leesbaar Excel-bestand (.xlsx). Sla het opnieuw op als .xlsx of als CSV.');
+  const dv=new DataView(tail.buffer,tail.byteOffset,tail.byteLength),cnt=dv.getUint16(e+10,true),cdSize=dv.getUint32(e+12,true),cdOff=dv.getUint32(e+16,true);
+  const cd=new Uint8Array(await file.slice(cdOff,cdOff+cdSize).arrayBuffer()),cv=new DataView(cd.buffer,cd.byteOffset,cd.byteLength),td=new TextDecoder(),Z=new Map();let p=0;
+  for(let k=0;k<cnt&&p+46<=cd.length;k++){if(cv.getUint32(p,true)!==0x02014b50)break;
+    const meth=cv.getUint16(p+10,true),csz=cv.getUint32(p+20,true),nl=cv.getUint16(p+28,true),xl=cv.getUint16(p+30,true),cl=cv.getUint16(p+32,true),lho=cv.getUint32(p+42,true);
+    Z.set(td.decode(cd.subarray(p+46,p+46+nl)),{meth,csz,lho});p+=46+nl+xl+cl}
+  return{has:n=>Z.has(n),stream:async n=>{const z=Z.get(n);if(!z)return null;const lh=new DataView(await file.slice(z.lho,z.lho+30).arrayBuffer());const st=z.lho+30+lh.getUint16(26,true)+lh.getUint16(28,true),s=file.slice(st,st+z.csz).stream();
+    if(z.meth===0)return s;if(z.meth===8)return s.pipeThrough(new DecompressionStream('deflate-raw'));throw new Error('Onbekende compressie in het Excel-bestand.')}};
+}
+const colNum=r=>{let n=0;for(let i=0;i<r.length;i++){const c=r.charCodeAt(i);if(c<65||c>90)break;n=n*26+c-64}return n-1};
+const p2=n=>String(n).padStart(2,'0');
+function xlDate(v,d1904,time,dateOnly){const n=Number(v);if(!isFinite(n))return v;
+  if(!dateOnly&&n<1&&time){const s=Math.round(n*86400);return p2(Math.floor(s/3600))+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)}
+  const d=new Date(Math.round((n-(d1904?24107:25569))*864e5));if(isNaN(d))return v;
+  const ds=d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate());return time?ds+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())+':'+p2(d.getUTCSeconds()):ds}
+async function readXlsx(file){
+  const z=await unzip(file);if(!z.has('xl/workbook.xml'))throw new Error('Dit bestand is geen Excel-werkmap (.xlsx).');
+  const wb=await wholeText(await z.stream('xl/workbook.xml')),d1904=/date1904="(1|true)"/.test(wb);
+  const rels=z.has('xl/_rels/workbook.xml.rels')?await wholeText(await z.stream('xl/_rels/workbook.xml.rels')):'',tgt={};
+  for(const m of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)){const id=xattr(m[1],'Id'),t=xattr(m[1],'Target');if(id&&t)tgt[id]=t[0]==='/'?t.slice(1):'xl/'+t.replace(/^\.\//,'')}
+  const sheets=[...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m,i)=>({naam:xattr(m[1],'name')||('Blad'+(i+1)),pad:tgt[xattr(m[1],'r:id')]||('xl/worksheets/sheet'+(i+1)+'.xml')}));
+  const SS=[];if(z.has('xl/sharedStrings.xml'))await eachElem(await z.stream('xl/sharedStrings.xml'),'</si>',s=>{for(const m of s.matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)){const b=(m[1]||'').replace(/<rPh\b[\s\S]*?<\/rPh>/g,'');let t='';for(const x of b.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g))t+=x[1];SS.push(xd(t))}});
+  const fmt=[];if(z.has('xl/styles.xml')){const st=await wholeText(await z.stream('xl/styles.xml')),cust={};
+    for(const m of st.matchAll(/<numFmt\b([^>]*)\/?>/g))cust[xattr(m[1],'numFmtId')]=xattr(m[1],'formatCode')||'';
+    const xfs=(st.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/)||['',''])[1];
+    for(const m of xfs.matchAll(/<xf\b([^>]*)\/?>/g)){const id=+xattr(m[1],'numFmtId')||0;let dt=0,tm=0;
+      if((id>=14&&id<=22)||(id>=45&&id<=47)){dt=1;tm=id>=18&&id!==14&&id!==15&&id!==16&&id!==17?1:0}
+      else if(cust[id]!=null){const c=cust[id].replace(/"[^"]*"/g,'').replace(/\[(?!h\]|m\]|s\])[^\]]*\]/gi,'');if(/[dy]/i.test(c)||/m/i.test(c)&&/[dy]/i.test(c)){dt=1;tm=/[hs]/i.test(c)?1:0}else if(/[hs]/i.test(c)){dt=1;tm=2}}
+      fmt.push({dt,tm})}}
+  const out=[];
+  for(const sh of sheets){if(!z.has(sh.pad))continue;const P=new CsvParser();P.D=0;
+    await eachElem(await z.stream(sh.pad),'</row>',s=>{
+      for(const rm of s.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)){const arr=[];if(rm[1])for(const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+        const a=cm[1],r=xattr(a,'r'),t=xattr(a,'t')||'n',sx=+xattr(a,'s')||0,inner=cm[2]||'';let v='';
+        if(t==='inlineStr'){for(const x of inner.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g))v+=xd(x[1])}
+        else{const vm=inner.match(/<v>([\s\S]*?)<\/v>/);v=vm?xd(vm[1]):'';
+          if(t==='s')v=SS[+v]!=null?SS[+v]:'';else if(t==='n'&&v!==''){const f=fmt[sx];if(f&&f.dt)v=xlDate(v,d1904,f.tm,f.tm===0)}}
+        const ci=r?colNum(r.replace(/\d+/g,'')):arr.length;while(arr.length<ci)arr.push('');arr.push(v)}
+        for(const v of arr){P.f=v;P.cell()}P.eol()}});
+    const t=P.end();if(t.headers.length)out.push([sh.naam,t])}
+  if(!out.length)throw new Error('In dit Excel-bestand staan geen gegevens.');
+  return out.length===1?out[0][1]:{multi:out};
+}
+const refId=r=>{if(!r)return'';if(r.identifier&&r.identifier.value)return String(r.identifier.value);const s=String(r.reference||'');return s?s.split('/').pop():String(r.display||'')};
+const cod=cc=>{if(Array.isArray(cc))cc=cc[0];if(!cc)return'';const c=(cc.coding&&cc.coding[0])||cc;return String(c.display||c.code||cc.text||'')};
+const codes=cc=>(Array.isArray(cc)?cc:cc?[cc]:[]).flatMap(x=>x.coding||[x]).map(c=>String(c.code||'').toUpperCase());
+function aeRow(o){
+  const ags=o.agent||[],a=ags.find(x=>x.requestor)||ags[0]||{};
+  const ents=o.entity||[],pe=ents.find(e=>/Patient\//.test((e.what&&e.what.reference)||(e.reference&&e.reference.reference)||''))||ents.find(e=>(e.type&&e.type.code==='1')&&(e.role&&e.role.code==='1'))||null;
+  const pat=o.patient?refId(o.patient):pe?(refId(pe.what||pe.reference)||(pe.identifier&&pe.identifier.value)||''):'';
+  const ac=String(o.action||'').toUpperCase(),det=[cod(o.subtype),cod(o.type)].filter(Boolean).join(' / ');
+  let actie=ac==='R'?'inzage':/^[CUD]$/.test(ac)?'wijziging':'';if(/print|afdruk/i.test(det))actie='afdruk';else if(/export|download/i.test(det))actie='export';else if(/automat|batch|systeem|system|job/i.test(det))actie='automatisch';else if(!actie)actie=/read|query|search|view|lezen|inzage/i.test(det)?'inzage':det||ac;
+  const pou=[...codes(o.purposeOfEvent),...codes(a.purposeOfUse)],oc=String(o.outcome&&o.outcome.code?(o.outcome.code.code||''):o.outcome==null?'':o.outcome);
+  return{tijdstip:o.recorded||(o.period&&o.period.start)||(o.occurredDateTime)||'',gebruiker:(a.who&&refId(a.who))||(a.userId&&a.userId.value)||(a.reference&&refId(a.reference))||(a.altId)||'',gebruiker_naam:(a.who&&a.who.display)||a.name||'',
+    soort_account:a.requestor===false||/^(110150|110151|110152|110153|application|device)$/i.test(cod(a.type).replace(/\s/g,''))||codes(a.type).some(c=>/^(110150|110151|110152|110153|APPLICATION|DEVICE)$/.test(c))?'systeem':'persoon',patient:pat,actie,actie_code:ac,actie_detail:det,resultaat:oc===''||oc==='0'?'gelukt':'geweigerd',noodknop:pou.includes('BTG')?'ja':'nee',
+    reden:cod(o.purposeOfEvent)||cod(a.purposeOfUse),rol:cod(a.role)||cod(a.type),bronsysteem:(o.source&&(refId(o.source.observer)||o.source.site||(o.source.identifier&&o.source.identifier.value)))||''}}
+function encRow(o){const per=o.period||o.actualPeriod||{},cls=Array.isArray(o.class)?cod(o.class):o.class?(o.class.code||o.class.display||''):'';
+  return{patient:refId(o.subject||o.patient),afdeling:cod(o.serviceType)||(o.location&&o.location[0]&&o.location[0].location&&o.location[0].location.display)||(o.serviceProvider&&o.serviceProvider.display)||cod(o.type),begin:per.start||'',einde:per.end||'',soort:cls,status:o.status||''}}
+function flatten(o,pre,out,depth){out=out||{};pre=pre||'';depth=depth||0;
+  for(const k in o){const v=o[k],key=pre?pre+'.'+k:k;if(v==null||k==='contained'||(k==='text'&&typeof v==='object'))continue;
+    if(Array.isArray(v)){if(!v.length)continue;if(v.every(x=>x==null||typeof x!=='object'))out[key]=v.join(' | ');else if(depth<4)flatten(v[0],key,out,depth+1)}
+    else if(typeof v==='object'){if(depth<4)flatten(v,key,out,depth+1);else out[key]=JSON.stringify(v)}
+    else out[key]=String(v)}
+  return out}
+function JsonTables(){const T=new Map();
+  return{add(o){if(o==null||typeof o!=='object')return;const rt=o.resourceType||'';const flat=rt==='AuditEvent'?aeRow(o):rt==='Encounter'?encRow(o):flatten(o);
+      let t=T.get(rt);if(!t){t={P:new CsvParser(),ix:new Map()};t.P.headers=[];t.P.D=0;T.set(rt,t)}
+      const row=[];for(const k in flat){let i=t.ix.get(k);if(i===undefined){i=t.ix.size;t.ix.set(k,i);t.P.headers.push(k)}row[i]=flat[k]==null?'':String(flat[k])}
+      for(let i=0;i<row.length;i++){t.P.f=row[i]==null?'':row[i];t.P.cell()}t.P.eol()},
+    end(){const out=[...T].map(([rt,t])=>[rt||'gegevens',t.P.end()]).filter(([,t])=>t.rows.length);if(!out.length)throw new Error('In dit JSON-bestand staan geen records.');return out.length===1?out[0][1]:{multi:out}}}}
+const bigArray=o=>{let best=null;const walk=(x,d)=>{if(!x||typeof x!=='object'||d>3)return;if(Array.isArray(x)){if(x.length&&typeof x[0]==='object'&&(!best||x.length>best.length))best=x;return}for(const k in x)walk(x[k],d+1)};walk(o,0);return best};
+async function readJson(file,ext){
+  const J=JsonTables();
+  const ndLines=t=>{for(const line of t.split('\n')){const l=line.trim();if(l)J.add(JSON.parse(l))}};
+  if(ext==='ndjson'||ext==='jsonl'){let buf='';await streamText(file,t=>{buf+=t;const k=buf.lastIndexOf('\n');if(k<0)return;ndLines(buf.slice(0,k));buf=buf.slice(k+1)});if(buf.trim())ndLines(buf);return J.end()}
+  let text='';await streamText(file,t=>{text+=t});text=text.replace(/^﻿/,'');let data;
+  try{data=JSON.parse(text)}catch(e){if(/^\s*\{/.test(text)&&/\}\s*\r?\n\s*\{/.test(text)){ndLines(text);return J.end()}throw new Error('Dit JSON-bestand is niet leesbaar: '+e.message)}
+  text='';
+  const recs=Array.isArray(data)?data:data&&data.resourceType==='Bundle'?(data.entry||[]).map(e=>e&&e.resource).filter(Boolean):(bigArray(data)||[data]);
+  for(const r of recs)J.add(r);return J.end();
+}
+async function readOther(file,ext){
+  if(ext==='xlsx'||ext==='xlsm')return readXlsx(file);
+  if(ext==='xls')throw new Error('Dit is het oude Excel-formaat (.xls). Sla het bestand op als .xlsx of als CSV en open het opnieuw.');
+  if(ext==='json'||ext==='ndjson'||ext==='jsonl')return readJson(file,ext);
+  const head=new Uint8Array(await file.slice(0,4).arrayBuffer());
+  if(head[0]===0x50&&head[1]===0x4b&&head[2]===3&&head[3]===4)return readXlsx(file);
+  if(head[0]===0xD0&&head[1]===0xCF)throw new Error('Dit is het oude Excel-formaat (.xls). Sla het bestand op als .xlsx of als CSV en open het opnieuw.');
+  return null;
+}
+
+/* Datum en tijd in twee kolommen: samenvoegen tot één tijdstip, zodat de rest van de app het herkent. */
+const TIMERE=/^\d{1,2}:\d{2}(:\d{2})?$/,DATERE=/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})$/,DTRE=/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})[ T]\d{1,2}:\d{2}/;
+function joinDateTime(t){
+  if(!t||!t.headers||!t.rows.length)return t;
+  const kind=t.headers.map((h,ix)=>{let n=0,d=0,tm=0,dt=0;for(const r of t.rows){const v=String(r[ix]||'').trim();if(!v)continue;n++;if(DATERE.test(v))d++;else if(TIMERE.test(v))tm++;else if(DTRE.test(v))dt++;if(n>=300)break}return n?(dt/n>=.8?'dt':d/n>=.9?'d':tm/n>=.9?'t':''):''});
+  if(kind.includes('dt'))return t;
+  const rest=h=>String(h).toLowerCase().replace(/datum|date|dag|day|tijdstip|tijd|time|uur|hour/g,'').replace(/[^a-z0-9]/g,'');
+  const D=kind.map((k,i)=>k==='d'?i:-1).filter(i=>i>=0),TT=kind.map((k,i)=>k==='t'?i:-1).filter(i=>i>=0);if(!D.length||!TT.length)return t;
+  const pairs=[];for(const ti of TT){let di=D.find(i=>rest(t.headers[i])===rest(t.headers[ti]));if(di==null&&D.length===1&&TT.length===1)di=D[0];if(di!=null&&!pairs.some(p=>p[0]===di))pairs.push([di,ti])}
+  for(const [di,ti] of pairs){const r=rest(t.headers[di]);let name=r?r+'_tijdstip':'tijdstip';while(t.headers.includes(name))name+='_samengevoegd';
+    const ix=t.headers.length;t.headers.push(name);for(const row of t.rows){const a=String(row[di]||'').trim(),b=String(row[ti]||'').trim();row[ix]=a?(b?a+' '+b:a):''}
+    (t.afgeleid=t.afgeleid||[]).push({kolom:name,uit:[t.headers[di],t.headers[ti]]})}
+  return t;
+}
+
+/* Sleutels gelijktrekken: hoofdletters, voorloopnullen of voorvoegsels. Alleen als dat de koppeling duidelijk verbetert en geen waarden samenvallen. */
+const KN={tekst:v=>v.toUpperCase().replace(/\s+/g,''),nullen:v=>v.toUpperCase().replace(/\s+/g,'').replace(/(^|[^0-9])0+(?=\d)/g,'$1'),cijfers:v=>{const d=v.replace(/\D/g,'');return d?d.replace(/^0+(?=\d)/,''):v.toUpperCase()}};
+const KN_UITLEG={tekst:'hoofdletters en spaties gelijkgetrokken',nullen:'voorloopnullen weggelaten',cijfers:'alleen het nummer gebruikt (voorvoegsel en voorloopnullen weggelaten)'};
+function keyChoice(A,B){const a=[];for(const x of A){a.push(x);if(a.length>=40000)break}const b=[...B];if(!a.length||!b.length)return{mode:'',pct_ruw:0,pct:0};
+  const ov=f=>{const nb=new Set(b.map(f)),na=new Set(a.map(f));let hit=0;for(const x of na)if(nb.has(x))hit++;return{pct:Math.round(1000*hit/na.size)/10,onb:na.size-hit,coll:Math.min(nb.size/b.length,na.size/a.length)}};
+  const base=ov(x=>x);let best={mode:'',pct:base.pct,onb:base.onb};
+  for(const m of ['tekst','nullen','cijfers']){const r=ov(KN[m]);if(r.coll>=0.995&&r.pct>=best.pct+10)best={mode:m,pct:r.pct,onb:r.onb}}
+  return{mode:best.mode,pct_ruw:base.pct,pct:best.pct,onb:best.onb,uitleg:best.mode?KN_UITLEG[best.mode]:''}}
+function colVals(tab,col){const t=SRC[tab];if(!t||!col)return null;const i=t.headers.indexOf(col);if(i<0)return null;const s=new Set();for(const r of t.rows){const v=String(r[i]??'').trim();if(v)s.add(v)}return s}
+function addKeys(rc){const info={};if(!rc)return info;const il=rc.inzagelog||{},md=rc.medewerkers||{},rl=rc.relaties||{};
+  const U=colVals(il.tabel,il.gebruiker),M=colVals(md.tabel,md.koppelsleutel);if(U&&M){(il.uitsluiten_accounts||[]).forEach(x=>U.delete(x));const k=keyChoice(U,M);if(k.mode)info.gebruiker=k}
+  const P=colVals(il.tabel,il.patient),C=colVals(rl.tabel,rl.patient);if(P&&C){const k=keyChoice(P,C);if(k.mode)info.patient=k}
+  rc.sleutels={gebruiker:info.gebruiker?info.gebruiker.mode:'',patient:info.patient?info.patient.mode:''};return info}
+
 const BOOLS=new Set(['0','1','ja','nee','j','n','true','false','yes','no','y','waar','onwaar']);
 function profile(p){
   return p.headers.map((h,ix)=>{
@@ -1016,14 +1149,18 @@ function autoRecipe(){
   // 2. sleutels via overlap van waarden
   const logCodes=logT.t.headers.map((h,i)=>i).filter(i=>!isDate(logT.t,i)&&logT.prof[i].distinct>5);
   let best=[];
-  for(const i of logCodes){const L=vals(logT.t,i,5000);for(const o of others)o.t.headers.forEach((h,j)=>{const O=vals(o.t,j);if(!O.size)return;let hit=0;O.forEach(v=>{if(L.has(v))hit++});const sc=hit/Math.min(O.size,L.size);if(hit>3)best.push({i,o,j,sc})})}
+  const MODES=['',...Object.keys(KN)],nset=(S,m)=>m?new Set([...S].map(KN[m])):S;
+  for(const i of logCodes){const L0=vals(logT.t,i,5000),LM={};MODES.forEach(m=>{LM[m]=nset(L0,m)});
+    for(const o of others)o.t.headers.forEach((h,j)=>{const O0=vals(o.t,j);if(!O0.size)return;let bm=null;
+      for(const m of MODES){const O=nset(O0,m),L=LM[m];if(m&&(O.size<O0.size*.98||L.size<L0.size*.98))continue;let hit=0;O.forEach(v=>{if(L.has(v))hit++});const sc=hit/Math.min(O.size,L.size);if(hit>3&&(!bm||sc>bm.sc+.1))bm={i,o,j,sc,m}}
+      if(bm)best.push(bm)})}
   best.sort((a,b)=>b.sc-a.sc);
   const relKey=best.find(b=>b.o.t.rows.length>=Math.max(...others.map(o=>o.t.rows.length))*.5&&b.o.t.headers.some((h,k)=>isDate(b.o.t,k)));
   const empKey=best.find(b=>b!==relKey&&b.o!==(relKey&&relKey.o)&&b.i!==(relKey&&relKey.i));
   if(!relKey||!empKey)throw new Error('Kon de bestanden niet aan elkaar koppelen: geen gedeelde patiënt- of medewerkerscodes gevonden.');
   const relT=relKey.o,empT=empKey.o,H=x=>x.t.headers;
-  steps.push('Patiënt gekoppeld: '+H(logT)[relKey.i]+' ↔ '+relT.n+'.'+H(relT)[relKey.j]+' ('+Math.round(relKey.sc*100)+'% overlap).');
-  steps.push('Medewerker gekoppeld: '+H(logT)[empKey.i]+' ↔ '+empT.n+'.'+H(empT)[empKey.j]+' ('+Math.round(empKey.sc*100)+'% overlap).');
+  steps.push('Patiënt gekoppeld: '+H(logT)[relKey.i]+' ↔ '+relT.n+'.'+H(relT)[relKey.j]+' ('+Math.round(relKey.sc*100)+'% overlap'+(relKey.m?', '+KN_UITLEG[relKey.m]:'')+').');
+  steps.push('Medewerker gekoppeld: '+H(logT)[empKey.i]+' ↔ '+empT.n+'.'+H(empT)[empKey.j]+' ('+Math.round(empKey.sc*100)+'% overlap'+(empKey.m?', '+KN_UITLEG[empKey.m]:'')+').');
   // 3. inzagelog-kolommen
   const ti=logT.t.headers.findIndex((h,i)=>isTime(logT.t,i));
   const catIdx=logT.t.headers.map((h,i)=>i).filter(i=>i!==ti&&i!==relKey.i&&i!==empKey.i&&logT.prof[i].distinct>1&&logT.prof[i].distinct<=40);
@@ -1041,9 +1178,9 @@ function autoRecipe(){
   const an=col(E,/achternaam|last.?name|surname/i),vl=col(E,/voorletter|initial/i);
   const empty=E.t.rows.filter(r=>!String(r[ek]||'').trim()).length;
   // 5. systeemaccounts
-  const empIds=vals(E.t,ek),cnt={};for(const r of logT.t.rows){const u=String(r[empKey.i]||'').trim();cnt[u]=(cnt[u]||0)+1}
-  const sysByName=new Set(E.t.rows.filter(r=>r.some(v=>/interface|koppel|hl7|systeem|batch/i.test(String(v)))).map(r=>String(r[ek]||'').trim()).filter(Boolean));
-  const excl=Object.entries(cnt).filter(([u,n])=>u&&(sysByName.has(u)||(!empIds.has(u)&&n>=300))).map(([u])=>u);
+  const km=empKey.m?KN[empKey.m]:(x=>x),empIds=new Set([...vals(E.t,ek)].map(km)),cnt={};for(const r of logT.t.rows){const u=String(r[empKey.i]||'').trim();cnt[u]=(cnt[u]||0)+1}
+  const sysByName=new Set(E.t.rows.filter(r=>r.some(v=>/interface|koppel|hl7|systeem|batch/i.test(String(v)))).map(r=>km(String(r[ek]||'').trim())).filter(Boolean));
+  const excl=Object.entries(cnt).filter(([u,n])=>u&&(sysByName.has(km(u))||(!empIds.has(km(u))&&n>=300))).map(([u])=>u);
   if(excl.length)steps.push('Systeemaccounts uitgesloten (veel regels en geen persoon): '+excl.length+'.');
   // 6. relaties
   const Rl=relT,rp=relKey.j;
@@ -1098,6 +1235,10 @@ function autoRecipe(){
     medewerkers:{tabel:E.n,koppelsleutel:H(E)[ek],koppel_fallback:empty&&an>=0&&vl>=0?'achternaam_voorletter':'geen',achternaam:an>=0?H(E)[an]:null,voorletters:vl>=0?H(E)[vl]:null,naam:nm>=0?H(E)[nm]:null,afdeling:H(E)[useEmpAfd],functie:fn>=0?H(E)[fn]:null,uit_dienst:ud>=0?H(E)[ud]:null,uit_dienst_formaat:ud>=0?fmtOf(E.t,ud):null,actief:act>=0?H(E)[act]:null},
     relaties:{tabel:Rl.n,patient:H(Rl)[rp],afdeling:H(Rl)[ra],datum:H(Rl)[rd],datum_tot:rdt>=0?H(Rl)[rdt]:null,datumformaat:fmtOf(Rl.t,rd),lege_einddatum:rdt>=0&&filledEnd===0?'lopend':'zelfde_dag',soort:rs>=0?H(Rl)[rs]:null,lopend_soorten:lopend},
     rechten:null,afdeling_mapping:map,breed_afdelingen:breed};
+  addKeys(recept);
+  {const hs=H(logT);const nk=hs.findIndex((h,k)=>k!==ai&&/nood|btg|break.?the.?glass|emergency/i.test(h));if(nk>=0){recept.inzagelog.noodknop=hs[nk];steps.push('Noodknop herkend in kolom '+hs[nk]+'.')}
+    const rs=hs.findIndex(h=>/^(resultaat|uitkomst|outcome|result)$/i.test(String(h).trim()));if(rs>=0){const FAILR=/^(geweigerd.*|refused|denied|fout|error|mislukt|failure|4|8|12|nok)$/i,w=new Set();for(const r of logT.t.rows){const x=String(r[rs]||'').trim();if(x&&FAILR.test(x))w.add(x);if(w.size>20)break}if(w.size){recept.inzagelog.resultaat=hs[rs];recept.inzagelog.geweigerd_waarden=[...w];steps.push('Geweigerde pogingen herkend in kolom '+hs[rs]+' ('+[...w].slice(0,4).join(', ')+'); die tellen niet als inzage.')}}}
+  if(recept.sleutels&&(recept.sleutels.gebruiker||recept.sleutels.patient))steps.push('Codes gelijkgetrokken voor de koppeling: '+[recept.sleutels.gebruiker?'medewerkers: '+KN_UITLEG[recept.sleutels.gebruiker]:'',recept.sleutels.patient?'patiënten: '+KN_UITLEG[recept.sleutels.patient]:''].filter(Boolean).join('; ')+'.');
   if(empty&&an>=0&&vl>=0)steps.push('Een deel van de medewerkers heeft geen inlognaam; die wordt afgeleid uit achternaam en voorletter.');
   if(rdt>=0&&filledEnd===0)steps.push('Verblijf zonder einddatum telt als lopend.');
   if(actRest.length||afdOnzeker.length)steps.push('Twijfelgevallen: '+(actRest.length?actRest.length+' soort(en) handeling ('+actRest.slice(0,5).join(', ')+')':'')+(actRest.length&&afdOnzeker.length?' en ':'')+(afdOnzeker.length?afdOnzeker.length+' afdelingsnaam/-namen ('+afdOnzeker.slice(0,5).join(', ')+')':'')+'.');
@@ -1187,12 +1328,13 @@ function transform(rc){
   const ri_={p:C(RT,rl.patient,1),af:C(RT,rl.afdeling,1),d:C(RT,rl.datum,1),dt:C(RT,rl.datum_tot),s:C(RT,rl.soort)};const lopSet=new Set((rl.lopend_soorten||[]).map(x=>String(x).toLowerCase()));
   if(errs.length)throw new Error(errs.join('; '));
   const V=(row,i)=>i<0?'':String(row[i]??'').trim();
+  const sk=rc.sleutels||{},KG=KN[sk.gebruiker]||null,KP=KN[sk.patient]||null,nG=v=>v&&KG?KG(v):v,nP=v=>v&&KP?KP(v):v;
   const fb=md.koppel_fallback==='achternaam_voorletter';
   let maxT=0;
   const meds=[],empMap=new Map(),derivedAll=new Set();
-  const explicit=new Set(mi.k>=0?MT.rows.map(r=>V(r,mi.k)).filter(Boolean):[]);
+  const explicit=new Set(mi.k>=0?MT.rows.map(r=>nG(V(r,mi.k))).filter(Boolean):[]);
   for(const row of MT.rows){
-    const key=V(row,mi.k),der=derive(V(row,mi.an),V(row,mi.vl));if(der)derivedAll.add(der);
+    const key=nG(V(row,mi.k)),der=nG(derive(V(row,mi.an),V(row,mi.vl)));if(der)derivedAll.add(der);
     const id=key||(fb&&!explicit.has(der)?der:'');if(!id||empMap.has(id))continue;
     const uit=mi.ui>=0?parseFmt(V(row,mi.ui),md.uit_dienst_formaat):null;
     const act=mi.ac>=0?bool(V(row,mi.ac)):true;
@@ -1203,22 +1345,22 @@ function transform(rc){
   const con=[],unmapped={};
   for(const row of RT.rows){const raw=V(row,ri_.af),af=map[raw]!=null?map[raw]:raw;const d=parseFmt(V(row,ri_.d),rl.datumformaat);if(d==null)continue;
     if(!medAfd.has(af))unmapped[raw]=(unmapped[raw]||0)+1;
-    const tot=ri_.dt>=0?parseFmt(V(row,ri_.dt),rl.datumformaat):null;con.push({patient:V(row,ri_.p),afdeling:af,datum:d,datum_tot:tot!=null?tot:(rl.lege_einddatum==='lopend'||(ri_.s>=0&&lopSet.has(V(row,ri_.s).toLowerCase()))?8.64e15:null),type:ri_.s>=0?V(row,ri_.s):''})}
+    const tot=ri_.dt>=0?parseFmt(V(row,ri_.dt),rl.datumformaat):null;con.push({patient:nP(V(row,ri_.p)),afdeling:af,datum:d,datum_tot:tot!=null?tot:(rl.lege_einddatum==='lopend'||(ri_.s>=0&&lopSet.has(V(row,ri_.s).toLowerCase()))?8.64e15:null),type:ri_.s>=0?V(row,ri_.s):''})}
   const ins=new Set(il.inzage_acties||[]),btg=new Set(il.btg_acties||[]),neg=new Set(il.negeer_acties||[]),excl=new Set(il.uitsluiten_accounts||[]);
   let parsed=0,unparsedShapes={},exclAccRows=0,emptyPat=0;const exclAct={},unclass={},inz=[];
   for(const row of LT.rows){
     const t=parseFmt(V(row,li.t),il.tijdformaat);if(t==null){const s=shape(V(row,li.t));unparsedShapes[s]=(unparsedShapes[s]||0)+1;continue}parsed++;if(t>maxT)maxT=t;
-    const u=V(row,li.u);if(excl.has(u)){exclAccRows++;continue}
+    const u0=V(row,li.u);if(excl.has(u0)){exclAccRows++;continue}const u=nG(u0);
     if(li.res>=0&&weig.has(V(row,li.res).toLowerCase())){geweigerd++;continue}
     const a=li.a>=0?V(row,li.a):'';let isB=li.nk>=0&&/^(ja|j|yes|y|true|1|waar)$/i.test(V(row,li.nk));
     if(li.a>=0){if(btg.has(a)||isB)isB=true;else if(neg.has(a)){exclAct[a]=(exclAct[a]||0)+1;continue}else if(!ins.has(a)){unclass[a||'(leeg)']=(unclass[a||'(leeg)']||0)+1;continue}}
-    const p=V(row,li.p);if(!p){emptyPat++;continue}
+    const p=nP(V(row,li.p));if(!p){emptyPat++;continue}
     inz.push({tijdstip:t,gebruiker:u,patient:p,btg:isB,btg_reden:V(row,li.r),bron:rc.naam||''});
   }
   inz.sort((a,b)=>a.tijdstip-b.tijdstip);
   meds.forEach(m=>{if(m.uit_dienst_datum!=null&&m.uit_dienst_datum>maxT){m.in_dienst=true;m.uit_dienst_datum=null}});
   const aut=[];const rr=rc.rechten;
-  if(rr&&rr.tabel&&SRC[rr.tabel]){const RRT=SRC[rr.tabel],gi=RRT.headers.indexOf(rr.gebruiker),ri2=RRT.headers.indexOf(rr.groep);if(gi>=0&&ri2>=0)for(const row of RRT.rows){const g=V(row,gi),r=V(row,ri2);if(g&&r)aut.push({gebruiker:g,rol:r})}}
+  if(rr&&rr.tabel&&SRC[rr.tabel]){const RRT=SRC[rr.tabel],gi=RRT.headers.indexOf(rr.gebruiker),ri2=RRT.headers.indexOf(rr.groep);if(gi>=0&&ri2>=0)for(const row of RRT.rows){const g=nG(V(row,gi)),r=V(row,ri2);if(g&&r)aut.push({gebruiker:g,rol:r})}}
   return{D:{inzages:inz,contacten:con,patienten:[],medewerkers:meds,autorisaties:aut},stats:{rows:LT.rows.length,parsed,geweigerd,unparsedShapes,exclAccRows,exclAct,unclass,emptyPat,unmapped,medAfd:[...medAfd],derivedAll,empMap}};
 }
 function dryRun(rc){
@@ -1283,7 +1425,7 @@ LIB.push({naam:RECEPT_A.naam,herkomst:'voorbeeld, goedgekeurd door functioneel b
 
 /* ================= Aanleverspecificatie: validator ================= */
 function validateSpec(spec){
-  const norm=h=>String(h||'').trim().toLowerCase().replace(/\s+/g,'_');
+  const norm=h=>String(h||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'_');
   const syn={};spec.acties.forEach(a=>{syn[a.code]=a.code;a.syn.forEach(x=>syn[x.toLowerCase()]=a.code)});
   const out={bestanden:{},kruis:{},recept:null};
   const used=new Set();
@@ -1328,6 +1470,7 @@ function validateSpec(spec){
       relaties:{tabel:B.zorgcontacten.tabel,patient:h('zorgcontacten','patient'),afdeling:h('zorgcontacten','afdeling'),datum:h('zorgcontacten','begin'),datum_tot:h('zorgcontacten','einde'),datumformaat:'iso',lege_einddatum:'zelfde_dag',soort:h('zorgcontacten','soort'),lopend_soorten:['verblijf','zorgtraject']},
       rechten:B.rechten&&B.rechten.gevonden&&!B.rechten.ontbreekt_moet.length?{tabel:B.rechten.tabel,gebruiker:h('rechten','gebruiker'),groep:h('rechten','groep')}:null,
       afdeling_mapping:amap,breed_afdelingen:out.kruis.breed_kandidaten||[]};
+    const ki=addKeys(out.recept);if(ki.gebruiker){out.kruis.gebruikers_pct=ki.gebruiker.pct;out.kruis.gebruikers_onbekend=ki.gebruiker.onb;out.kruis.sleutel_gebruiker=ki.gebruiker}if(ki.patient){out.kruis.patienten_pct=ki.patient.pct;out.kruis.sleutel_patient=ki.patient}
   }
   out.bestanden=Object.fromEntries(Object.entries(B).map(([k,v])=>{const c=Object.assign({},v);delete c.col;return[k,c]}));
   return out;
@@ -1337,11 +1480,11 @@ self.onmessage=async e=>{
   PROG=(done,total)=>self.postMessage({rid,prog:{done,total}});
   try{
     if(type==='demo'){const t=performance.now();D=generate(p.days);META={};for(const k in D)META[k]={src:'demo',name:'Demodata',rows:D[k].length};RAW={};res={meta:META,ms:Math.round(performance.now()-t)}}
-    else if(type==='file'){const parsed=await readTable(p);RAW[p.k]={name:p.name,...parsed};const prof=profile(parsed);const g=guess(parsed.headers,FIELDS[p.k],prof);res={headers:parsed.headers,rows:parsed.rows.length,map:g.map,how:g.how,prof}}
+    else if(type==='file'){let parsed=await readTable(p);if(parsed.multi)parsed=parsed.multi.map(x=>x[1]).sort((a,b)=>b.rows.length-a.rows.length)[0];RAW[p.k]={name:p.name,...parsed};const prof=profile(parsed);const g=guess(parsed.headers,FIELDS[p.k],prof);res={headers:parsed.headers,rows:parsed.rows.length,map:g.map,how:g.how,prof}}
     else if(type==='apply'){res=apply(p.k,p.map)}
     else if(type==='run'){const t=performance.now();res=run(p.cfg);res.ms=Math.round(performance.now()-t)}
     else if(type==='scn_load'){SRC=genScenario(p.id);res={tabellen:Object.entries(SRC).map(([n,t])=>({tabel:n,regels:t.rows.length,kolommen:t.headers}))}}
-    else if(type==='scn_files'){SRC={};for(const f of p.files){SRC[f.name]=await readTable(f)}res={tabellen:Object.entries(SRC).map(([n,t])=>({tabel:n,regels:t.rows.length,kolommen:t.headers}))}}
+    else if(type==='scn_files'){SRC={};for(const f of p.files){putTables(f.name,await readTable(f))}res={tabellen:tabInfo()}}
     else if(type==='survey'){res=survey()}
     else if(type==='validate'){res=validateSpec(p.spec)}
     else if(type==='dry'){const t=performance.now();res=dryRun(p.recept);res.ms=Math.round(performance.now()-t)}
@@ -1748,7 +1891,7 @@ function renderSources(){
     const mt=meta[k]||{},f=files[k];
     let h='<div class="card"><div class="head"><h3>'+esc(sc.label)+'</h3><span class="tag">'+esc(sc.bron)+'</span></div>'+
       '<p class="small">'+(mt.src==='file'?'Eigen bestand: <span class="mono">'+esc(mt.name)+'</span> · '+nf(mt.rows)+' regels':mt.src==='demo'?'Demodata · '+nf(mt.rows)+' regels':'<span class="muted">Niet geladen</span>')+'</p>'+
-      '<label class="muted small" for="f-'+k+'">CSV-export openen (blijft op deze computer)</label><input type="file" id="f-'+k+'" accept=".csv,.txt,text/csv" data-src="'+k+'">';
+      '<label class="muted small" for="f-'+k+'">CSV-export openen (blijft op deze computer)</label><input type="file" id="f-'+k+'" accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-src="'+k+'">';
     if(f){
       h+='<p class="small">'+nf(f.rows)+' regels gelezen uit <span class="mono">'+esc(f.name)+'</span></p><div class="mapping">'+sc.fields.map(([fl,req])=>{
         const sel=f.map[fl],hint=sel!=null?(f.how[fl]==='inhoud'?'herkend op inhoud':f.how[fl]==='naam'?'herkend op naam':'handmatig'):'';
@@ -1885,7 +2028,7 @@ function aiPreviewHtml(sv){
 }
 async function renderAiPreview(){REP.open=false;REP.draft=null;setTimeout(renderReportBox,0);if(aiAvail==null)await checkAi();try{const sv=await call('survey');asst.preview=sv;$('#aiPreview').innerHTML=aiAvail?aiPreviewHtml(sv):''}catch(_){$('#aiPreview').innerHTML=''}}
 function renderOverview(ov){
-  $('#srcOverview').innerHTML=trailHtml('bron')+'<div class="srcov">'+ov.tabellen.map(t=>'<div><b>'+esc(t.tabel)+'</b> · '+nf(t.regels)+' regels<br><span class="muted">'+esc(t.kolommen.join(' · '))+'</span></div>').join('')+'</div>';
+  $('#srcOverview').innerHTML=trailHtml('bron')+'<div class="srcov">'+ov.tabellen.map(t=>'<div><b>'+esc(t.tabel)+'</b> · '+nf(t.regels)+' regels<br><span class="muted">'+esc(t.kolommen.join(' · '))+'</span>'+(t.afgeleid?t.afgeleid.map(a=>'<br><span class="small">Samengevoegd: '+esc(a.uit.join(' + '))+' → '+esc(a.kolom)+'</span>').join(''):'')+'</div>').join('')+'</div>';
 }
 async function chooseSource(id,label,files){
   if(asst.running)return;
@@ -2494,7 +2637,7 @@ function fbMail(){
   const soorten=SOORTEN.map((x,i)=>(i+1)+'. '+x.titel+(x.nodig==='aanbevolen'?' (aanbevolen)':'')+': '+x.wat+'\n   Waar: '+x.waar).join('\n');
   const kol=SPEC.bestanden.filter(f=>f.nodig!=='optioneel').map(f=>'- '+f.naam+': '+f.velden.filter(v=>v.eis!=='optioneel').map(v=>v.k).join(', ')).join('\n');
   return{onderwerp:'Verzoek: gegevens klaarzetten voor de proefperiode van AccessGuard',
-    tekst:'Hoi '+(fb.naam||'collega')+',\n\nWe doen een proefperiode met AccessGuard, voor de controle op dossierinzage (NEN 7513). Wil jij deze gegevens uit onze systemen halen? Eén maand is genoeg.\n\n'+soorten+'\n\nHet formaat maakt weinig uit. Exporteer de gegevens zoals het systeem ze geeft, als CSV of tekstbestand met een kopregel (vanuit Excel: Opslaan als CSV). AccessGuard herkent de kolommen zelf en vraagt het als iets niet duidelijk is.\n\nKun je deze kolomnamen aanhouden? Dan gaat het sneller, maar het hoeft niet:\n'+kol+'\n\nTips:\n- Gebruik in alle bestanden hetzelfde patiëntnummer en dezelfde inlognaam.\n- Je mag patiëntnummers vervangen door codes, zolang je overal dezelfde methode en sleutel gebruikt.\n\nDe volledige uitleg staat in AccessGuard onder Proefperiode, bij "Voor functioneel beheer".\n\nDank je wel!\n'+(session?session.name:'')};
+    tekst:'Hoi '+(fb.naam||'collega')+',\n\nWe doen een proefperiode met AccessGuard, voor de controle op dossierinzage (NEN 7513). Wil jij deze gegevens uit onze systemen halen? Eén maand is genoeg.\n\n'+soorten+'\n\nHet formaat maakt weinig uit. Exporteer de gegevens zoals het systeem ze geeft, als CSV- of tekstbestand met een kopregel, als Excel-werkmap (.xlsx) of als FHIR-export (JSON of NDJSON). AccessGuard herkent de kolommen zelf en vraagt het als iets niet duidelijk is.\n\nKun je deze kolomnamen aanhouden? Dan gaat het sneller, maar het hoeft niet:\n'+kol+'\n\nTips:\n- Gebruik in alle bestanden hetzelfde patiëntnummer en dezelfde inlognaam.\n- Je mag patiëntnummers vervangen door codes, zolang je overal dezelfde methode en sleutel gebruikt.\n\nDe volledige uitleg staat in AccessGuard onder Proefperiode, bij "Voor functioneel beheer".\n\nDank je wel!\n'+(session?session.name:'')};
 }
 function pct(x){return x==null?'—':String(x).replace('.',',')+'%'}
 
@@ -2530,6 +2673,8 @@ function valFindings(v){
   if(K.gebruikers_pct!=null){if(K.gebruikers_pct<97)add(K.gebruikers_pct<80?'fout':'let','Samenhang','Van de personen in de inzagelog staat '+pct(K.gebruikers_pct)+' in de medewerkerslijst. Dat moet bijna iedereen zijn.','Inlognamen in inzagelog.csv en medewerkers.csv komen voor '+pct(K.gebruikers_pct)+' overeen. Gebruik in beide dezelfde inlognaam. Systeemaccounts markeren met soort_account = systeem.','Join agent.who ↔ User.userName: '+K.gebruikers_pct+'%.');else add('ok','Samenhang','Bijna alle personen in de inzagelog staan in de medewerkerslijst ('+pct(K.gebruikers_pct)+').')}
   if(K.patienten_pct!=null){if(K.patienten_pct<50)add('let','Samenhang','Bij veel inzages staat de patiënt niet in de zorgcontacten. Gebruiken beide bestanden hetzelfde nummer of dezelfde code?','Patiënten uit inzagelog.csv gevonden in zorgcontacten.csv: '+pct(K.patienten_pct)+'. Controleer of beide hetzelfde nummer of dezelfde pseudonimiseringssleutel gebruiken.','Join entity.what ↔ Encounter.subject: '+K.patienten_pct+'%.');else add('ok','Samenhang','Patiënten in de inzagelog en in de zorgcontacten komen overeen ('+pct(K.patienten_pct)+').')}
   if(K.afdeling_zonder_match&&K.afdeling_zonder_match.length)add('let','Samenhang','Een paar afdelingsnamen in de zorgcontacten komen niet voor in de medewerkerslijst: '+K.afdeling_zonder_match.join(', ')+'.','Gebruik in zorgcontacten.csv en medewerkers.csv dezelfde schrijfwijze, of lever afdelingen.csv aan met bron_afdeling en afdeling. Niet gevonden: '+K.afdeling_zonder_match.join(', ')+'.','Afdeling-join op exacte waarde; lever een ConceptMap (afdelingen.csv) aan.');
+  if(K.sleutel_gebruiker)add('ok','Samenhang','Inlognamen zijn vanzelf gelijkgetrokken ('+K.sleutel_gebruiker.uitleg+'). Daardoor koppelt '+pct(K.sleutel_gebruiker.pct)+' in plaats van '+pct(K.sleutel_gebruiker.pct_ruw)+'.','De inlognamen in de inzagelog en de medewerkerslijst verschillen alleen in schrijfwijze ('+K.sleutel_gebruiker.uitleg+'). Dat lost AccessGuard zelf op; je hoeft niets aan te passen.','Sleutelnormalisatie gebruiker: '+K.sleutel_gebruiker.uitleg+' ('+K.sleutel_gebruiker.pct_ruw+'% → '+K.sleutel_gebruiker.pct+'%).');
+  if(K.sleutel_patient)add('ok','Samenhang','Patiëntnummers zijn vanzelf gelijkgetrokken ('+K.sleutel_patient.uitleg+'). Daardoor koppelt '+pct(K.sleutel_patient.pct)+' in plaats van '+pct(K.sleutel_patient.pct_ruw)+'.','De patiëntnummers in de inzagelog en de zorgcontacten verschillen alleen in schrijfwijze ('+K.sleutel_patient.uitleg+'). Dat lost AccessGuard zelf op.','Sleutelnormalisatie patiënt: '+K.sleutel_patient.uitleg+' ('+K.sleutel_patient.pct_ruw+'% → '+K.sleutel_patient.pct+'%).');
   if(K.sleutel==='personeelsnummer')add('ok','Samenhang','De inzagelog gebruikt personeelsnummers. AccessGuard koppelt daarom op personeelsnummer.','In inzagelog.csv staan personeelsnummers in plaats van inlognamen. Koppeling via medewerkers.personeelsnummer. Let op: rechten.csv moet dan ook personeelsnummers gebruiken.','Join agent.who ↔ User.employeeNumber.');
   if(K.afdeling_vertaald)add('ok','Samenhang',K.afdeling_vertaald+' afdelingsnamen worden vertaald met de afdelingenlijst.','afdelingen.csv: '+K.afdeling_vertaald+' vertalingen van EPD-naam naar personeelsnaam toegepast.','ConceptMap afdelingen: '+K.afdeling_vertaald+' mappings.');
   if(K.breed_kandidaten&&K.breed_kandidaten.length)add('ok','Samenhang','Deze afdelingen hebben zelf geen zorgcontacten: '+K.breed_kandidaten.join(', ')+'. We gaan ervan uit dat ze alle patiënten mogen zien. Klopt dat niet, pas het dan aan bij Instellingen.','Afdelingen zonder eigen zorgcontacten, ingesteld als "mag alles zien": '+K.breed_kandidaten.join(', ')+'.','breed_afdelingen afgeleid: '+K.breed_kandidaten.join(', ')+'.');
@@ -2551,7 +2696,7 @@ function layerSwitch(){return'<div class="seg" role="group" aria-label="Uitleg v
 function specHtml(){
   if(pocLayer==='jij')return'<p><b>Je hebt vier soorten gegevens nodig. Het formaat maakt weinig uit.</b> Exporteer ze zoals je bronsysteem ze geeft. AccessGuard herkent de kolommen en maakt zelf de koppeling. Is iets niet duidelijk, dan vraagt hij het.</p>'+
     '<div class="rolegrid">'+SOORTEN.map((x,i)=>'<div class="rolecard"><b>'+(i+1)+'. '+esc(x.titel)+(x.nodig==='aanbevolen'?' <span class="muted small">(aanbevolen)</span>':'')+'</b><span class="small">'+esc(x.wat)+'</span><span class="small"><b>Waar haal je het?</b> '+esc(x.waar)+'</span></div>').join('')+'</div>'+
-    '<div class="borg"><b class="small">Formaat</b><ul class="limits small"><li>Een CSV- of tekstbestand met een kopregel. Werk je in Excel? Kies Opslaan als CSV.</li><li>Eén maand aan gegevens is genoeg.</li><li>Andere kolomnamen, codes of datumnotaties zijn geen probleem.</li><li>Nog sneller: gebruik de kolomnamen bij "Voor functioneel beheer". Dan is er geen koppeling nodig.</li><li>Gebruikt het EPD andere afdelingsnamen dan de personeelslijst? Dan helpt een lijstje met beide namen.</li></ul></div>'+
+    '<div class="borg"><b class="small">Formaat</b><ul class="limits small"><li>CSV, tekstbestand, Excel (.xlsx) of JSON, steeds met een kopregel of veldnamen. Een werkmap met meerdere tabbladen mag ook: elk tabblad telt als een tabel.</li><li>Het oude Excel-formaat (.xls)? Sla het eerst op als .xlsx.</li><li>Datum en tijd in twee kolommen, hoofdletters, voorloopnullen of een voorvoegsel voor nummers: dat trekt AccessGuard zelf gelijk.</li><li>Eén maand aan gegevens is genoeg.</li><li>Andere kolomnamen, codes of datumnotaties zijn geen probleem.</li><li>Nog sneller: gebruik de kolomnamen bij "Voor functioneel beheer". Dan is er geen koppeling nodig.</li><li>Gebruikt het EPD andere afdelingsnamen dan de personeelslijst? Dan helpt een lijstje met beide namen.</li></ul></div>'+
     '<div class="borg"><b class="small">Veilig aanleveren</b><ul class="limits small"><li>De bestanden blijven op jouw computer. Ze gaan niet naar de leverancier.</li><li>Functioneel beheer mag patiëntnummers vervangen door codes. Dan ziet AccessGuard geen echte nummers.</li></ul></div>'+
     '<h4>Vraag functioneel beheer om de gegevens</h4>'+fbPanel();
   if(pocLayer==='fb')return'<p class="small"><b>Dit is het standaardformaat. Het is niet verplicht.</b> Lever je de gegevens anders aan, dan maakt AccessGuard zelf een koppeling en vraag jij die goed te keuren. Met dit formaat is dat niet nodig en gaat het sneller. CSV met kopregel (UTF-8, puntkomma of komma), één maand aan gegevens.</p>'+
@@ -2565,7 +2710,7 @@ function specHtml(){
     '<div class="tablebox"><table class="spectable"><thead><tr><th>Bestand</th><th>Veld</th><th>Nodig</th><th>Standaard</th></tr></thead><tbody>'+
     SPEC.bestanden.flatMap(f=>f.velden.map((v,i)=>'<tr><td>'+(i?'':'<b>'+esc(f.titel)+'</b><br><span class="small muted">'+esc(f.std)+'</span>')+'</td><td class="mono">'+v.k+'</td><td>'+v.eis+'</td><td class="mono small">'+esc(v.it)+'</td></tr>')).join('')+'</tbody></table></div>'+
     '<h4>Waardenlijst actie (als ConceptMap)</h4><div class="tablebox"><table><thead><tr><th>Code</th><th>AuditEvent</th><th>Synoniemen</th></tr></thead><tbody>'+SPEC.acties.map(a=>'<tr><td class="mono">'+a.code+'</td><td class="mono small">'+esc(a.fhir)+'</td><td class="small muted">'+esc(a.syn.join(', '))+'</td></tr>').join('')+'</tbody></table></div>'+
-    '<h4>Niveaus van aanleveren</h4><ul class="limits small"><li><b>Niveau 1, nu:</b> CSV-bestanden zoals hierboven. Afwijkende bestanden worden vertaald via een vastgelegde koppeling (kolomtoewijzing plus ConceptMap), die de organisatie goedkeurt.</li><li><b>Niveau 2, gepland:</b> FHIR NDJSON volgens FHIR Bulk Data, voor AuditEvent, Encounter en EpisodeOfCare.</li><li><b>Niveau 3, gepland:</b> live koppeling via FHIR (IHE BALP) en SCIM voor medewerkers en groepen.</li></ul>'+
+    '<h4>Niveaus van aanleveren</h4><ul class="limits small"><li><b>Niveau 1, nu:</b> CSV-, Excel- of JSON-bestanden zoals hierboven. Afwijkende bestanden worden vertaald via een vastgelegde koppeling (kolomtoewijzing plus ConceptMap), die de organisatie goedkeurt.</li><li><b>Niveau 2, nu te gebruiken:</b> FHIR NDJSON (Bulk Data) of een FHIR Bundle in JSON, met AuditEvent (STU3, R4, BALP) en Encounter. Andere resources worden plat gelezen; een eigen vertaling voor EpisodeOfCare volgt.</li><li><b>Niveau 3, gepland:</b> live koppeling via FHIR (IHE BALP) en SCIM voor medewerkers en groepen.</li></ul>'+
     '<h4>Uitgangspunten</h4><ul class="limits small"><li>Velden sluiten aan op NEN 7513 (EventDateTime, UserID, RoleIDCode, ParticipantObjectID, EventActionCode, EventOutcomeIndicator) en op de Nictiz-handreiking voor de toegangslog (resultaat, noodknop, behandelrelatie).</li><li>Streng in de kern: wat "moet" en de waardenlijst liggen vast en zijn versiebeheerd (specificatie '+SPEC.versie+').</li><li>Ruim aan de randen: andere kolomnamen, codes en datumnotaties worden vertaald en zichtbaar gemeld.</li><li>Dataminimalisatie: alleen de velden die een controle nodig heeft. Pseudonimiseren bij de bron (bijvoorbeeld HMAC-SHA-256) wordt ondersteund.</li><li>Buiten scope: bewaren van de logging (5 jaar) en Wabvpz-verzoeken. Die blijven bij het bronsysteem.</li><li>Voor de controle "rechten passen bij functie" is een norm nodig (welke groep hoort bij welke functie). Zonder norm wordt die controle overgeslagen.</li></ul>';
 }
 function exportGuide(){
@@ -2580,7 +2725,7 @@ function fbPanel(){
     '<div class="row"><button class="btn primary" type="button" data-pact="fbsend">'+(fb.status==='verstuurd'?'Mail opnieuw versturen':'Mail versturen')+'</button><button class="btn" type="button" data-pact="fbcopy">Kopieer mail</button><span class="small" id="fbMsg" role="status">'+(fb.status==='verstuurd'?'Verstuurd naar '+esc(fb.naam)+' op '+fmtD(fb.sentAt)+' (demo).':'')+'</span></div>';
 }
 function validateHtml(){
-  let h='<div class="row"><label class="btn" for="pocFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="pocFiles" multiple accept=".csv,.txt,text/csv" style="position:absolute;left:-9999px"><button class="btn" type="button" data-pact="oefen">Oefenen: standaardformaat</button><button class="btn" type="button" data-pact="oefenhix">Oefenen: export zoals uit een EPD</button><button class="btn" type="button" data-pact="oefenepic">Oefenen: Engelstalige export</button><span class="busy" id="pocBusyMsg" role="status">'+esc(pocMsg)+'</span></div>'+
+  let h='<div class="row"><label class="btn" for="pocFiles" style="cursor:pointer">Open bestanden van deze computer</label><input type="file" id="pocFiles" multiple accept=".csv,.txt,.tsv,.xlsx,.xlsm,.json,.ndjson,.jsonl,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;left:-9999px"><button class="btn" type="button" data-pact="oefen">Oefenen: standaardformaat</button><button class="btn" type="button" data-pact="oefenhix">Oefenen: export zoals uit een EPD</button><button class="btn" type="button" data-pact="oefenepic">Oefenen: Engelstalige export</button><span class="busy" id="pocBusyMsg" role="status">'+esc(pocMsg)+'</span></div>'+
     '<p class="small muted">Net als een bestand openen in Excel: de browser leest het bestand op deze computer. Er wordt niets geüpload of verstuurd. De oefenbestanden zijn verzonnen.</p>'+trailHtml('poc')+'';
   if(!pocVal)return h;
   const F=valFindings(pocVal),n={fout:0,let:0,ok:0};F.forEach(f=>n[f.lvl]++);

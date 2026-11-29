@@ -28,8 +28,8 @@
 <p class="lead">Exporteer de gegevens zoals jullie systemen ze geven. AccessGuard herkent de kolommen, maakt zelf een koppeling en vraagt het als iets niet duidelijk is. Functioneel beheer keurt de koppeling één keer goed; daarna werkt het elke maand vanzelf.</p></div></section>
 <section style="padding-top:0"><div class="wrap grid3">
 <div class="card"><span class="num">Voor jou</span><h3>Wat er nodig is</h3><p>Wie keek in welk dossier, wie was in zorg waar, wie werkt waar. En welke rechten accounts hebben. Eén maand is genoeg.</p></div>
-<div class="card"><span class="num">Voor functioneel beheer</span><h3>CSV met kopregel</h3><p>UTF-8, puntkomma of komma, datums als jjjj-mm-dd. In de applicatie staan sjablonen en een mail die je zo kunt doorsturen.</p></div>
-<div class="card"><span class="num">Voor IT en auditor</span><h3>Eén model, drie routes</h3><p>Niveau 1: CSV (nu). Niveau 2: FHIR NDJSON via Bulk Data (gepland). Niveau 3: live via FHIR en SCIM (gepland).</p></div>
+<div class="card"><span class="num">Voor functioneel beheer</span><h3>CSV, Excel of JSON</h3><p>Met een kopregel of veldnamen. Tekenset, scheidingsteken en datumnotatie herkent de app zelf. In de applicatie staan sjablonen en een mail die je zo kunt doorsturen.</p></div>
+<div class="card"><span class="num">Voor IT en auditor</span><h3>Eén model, drie routes</h3><p>Niveau 1: CSV, Excel of JSON (nu). Niveau 2: FHIR NDJSON of Bundle met AuditEvent en Encounter (nu). Niveau 3: live via FHIR en SCIM (gepland).</p></div>
 </div></section>
 <section style="padding-top:0"><div class="wrap">
 <div class="sec-head"><h2>Wat je aanlevert, en waar je het haalt</h2></div>
@@ -39,7 +39,7 @@
 <tr><td><b>3. Medewerkers</b></td><td>Inlognaam, afdeling, functie en datum uit dienst.</td><td>De personeelslijst uit het HR-systeem, met de inlognaam van het EPD of ECD.</td></tr>
 <tr><td><b>4. Rechten</b> <span class="note">aanbevolen</span></td><td>Welke gebruikersgroepen of rollen elk account heeft.</td><td>Het autorisatieoverzicht uit het EPD of ECD.</td></tr>
 </tbody></table></div>
-<p class="note" style="margin-top:12px"><b>Aanleveren betekent hier: openen op je eigen computer.</b> Je opent de bestanden in AccessGuard zoals je een bestand opent in Excel. Er wordt niets geüpload. Tijdens het openen laat AccessGuard live zien waar de bestanden staan en dat er nul verbindingen naar buiten zijn.</p><p class="note" style="margin-top:8px">Formaat: CSV of tekstbestand met kopregel (vanuit Excel: Opslaan als CSV). Eén maand is genoeg. Gebruikt het EPD andere afdelingsnamen dan de personeelslijst? Een lijstje met beide namen helpt.</p>
+<p class="note" style="margin-top:12px"><b>Aanleveren betekent hier: openen op je eigen computer.</b> Je opent de bestanden in AccessGuard zoals je een bestand opent in Excel. Er wordt niets geüpload. Tijdens het openen laat AccessGuard live zien waar de bestanden staan en dat er nul verbindingen naar buiten zijn.</p><p class="note" style="margin-top:8px">Formaat: CSV, tekstbestand, Excel (.xlsx) of JSON, met kopregel. Eén maand is genoeg. Gebruikt het EPD andere afdelingsnamen dan de personeelslijst? Een lijstje met beide namen helpt.</p>
 </div></section>
 <section style="padding-top:0"><div class="wrap">
 <div class="sec-head"><h2>Standaardformaat: niet verplicht, wel sneller</h2><p class="lead">Met deze kolomnamen is er geen koppeling nodig. Ze sluiten aan op NEN 7513, de Nictiz-handreiking voor de toegangslog, FHIR en SCIM. Specificatie 1.1.</p></div>
