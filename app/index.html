@@ -474,10 +474,14 @@ fieldset.prep legend{padding:0 4px}
       <p class="muted small">Hoe donkerder het vak, hoe meer opvallende inzages. Noodtoegang met een goede reden telt niet mee. Je ziet de laatste twaalf weken.</p>
     </div>
     <div class="row">
-      <button class="btn primary" id="btnCopyMd">Kopieer rapport</button>
+      <label class="small" for="repPeriod">Periode</label><select class="oordeel" id="repPeriod" style="max-width:340px"></select>
+      <button class="btn primary" id="btnRepHtml" type="button">Rapport downloaden</button>
+      <button class="btn" id="btnRepCsv" type="button">Signalen downloaden (CSV)</button>
+      <button class="btn" id="btnCopyMd">Kopieer rapport</button>
       <button class="btn" id="btnCopyCsv">Kopieer signalen voor Excel</button>
       <span class="toast" id="copyToast" role="status"></span>
     </div>
+    <p class="small" id="repExportMsg" role="status"></p>
     <textarea class="copybox" id="copyFallback" hidden aria-label="Te kopiëren tekst"></textarea>
   </section>
 
@@ -1845,6 +1849,60 @@ async function vaultImport(file){
   catch(e){m.textContent=e.message}
 }
 
+
+/* ---------- Rapport exporteren: per controle of per kwartaal, als HTML (af te drukken als PDF, te openen in Word) en als CSV ---------- */
+const stCode=s=>{const r=reviews[s.id]||{},f=r.f||{};return s.rule+'|'+(s.sev==='hoog'?'h':s.sev==='midden'?'m':'l')+({terecht:'t',onterecht:'n',onderzoek:'z'}[r.v]||'o')+(f.dl==='ap'?'a':f.dl==='niet'?'d':'-')+(f.af?'x':'-')};
+function syncMonths(){if(!realSource())return;for(const s of signals){if(s.uitz)continue;const mk=s.vorig?s.mk:mkOf(s.first!=null?s.first:s.last);if(!mk)continue;const m=maanden[mk]=maanden[mk]||{at:Date.now(),bron:activeSource.naam,inz:{},sig:{}};(m.st=m.st||{})[s.id]=stCode(s)}}
+function monthStats(src){const o={inz:0,sig:0,hoog:0,bek:0,ok:0,nok:0,uitz:0,ap:0,dl:0,af:0,rules:{}};
+  if(src.inz)o.inz=Object.values(src.inz).reduce((a,b)=>a+b,0);
+  for(const c of Object.values(src.st||{})){const [rule,k]=c.split('|');o.sig++;if(k[0]==='h')o.hoog++;if(k[1]!=='o')o.bek++;if(k[1]==='t')o.ok++;if(k[1]==='n')o.nok++;if(k[1]==='z')o.uitz++;if(k[2]==='a')o.ap++;if(k[2]==='d')o.dl++;if(k[3]==='x')o.af++;
+    const R=o.rules[rule]=o.rules[rule]||{n:0,t:0,on:0,z:0,o:0};R.n++;R[{t:'t',n:'on',z:'z',o:'o'}[k[1]]]++}
+  return o}
+function curMonthMap(){const M={};const pm=stats.perMaand||{};for(const mk in pm)M[mk]={inz:pm[mk],st:{}};for(const s of signals){if(s.uitz)continue;const mk=s.vorig?s.mk:mkOf(s.first!=null?s.first:s.last);if(!mk)continue;(M[mk]=M[mk]||{inz:{},st:{}}).st[s.id]=stCode(s)}return M}
+function periodOptions(){const opts=[{k:'nu',l:'Deze controle ('+fmtD(stats.from)+' – '+fmtD(stats.to)+')'}];
+  const M=realSource()?(syncMonths(),maanden):curMonthMap(),q={};Object.keys(M).forEach(mk=>{const y=mk.slice(0,4),n=Math.floor((+mk.slice(5,7)-1)/3)+1;(q[y+'-Q'+n]=q[y+'-Q'+n]||[]).push(mk)});
+  Object.keys(q).sort().reverse().forEach(k=>opts.push({k,l:'Kwartaal '+k.slice(6)+' '+k.slice(0,4)+' ('+q[k].sort().map(mkLabel).join(', ')+')',mks:q[k].sort()}));return opts}
+function renderRepPeriod(){const sel=document.getElementById('repPeriod');if(!sel)return;const cur=sel.value;const o=periodOptions();sel.innerHTML=o.map(x=>'<option value="'+esc(x.k)+'"'+(x.k===cur?' selected':'')+'>'+esc(x.l)+'</option>').join('')}
+function reportHtml(pk){
+  const opts=periodOptions(),P=opts.find(x=>x.k===pk)||opts[0],d=reportData(),now=new Date();
+  const M=realSource()?maanden:curMonthMap(),mks=P.mks||Object.keys(curMonthMap()).filter(mk=>mk>=mkOf(stats.from)&&mk<=mkOf(stats.to)).sort();
+  const per=mks.map(mk=>({mk,s:monthStats(M[mk]||{})})),T=per.reduce((a,x)=>{for(const k of ['inz','sig','hoog','bek','ok','nok','uitz','ap','dl','af'])a[k]+=x.s[k];for(const [r,v] of Object.entries(x.s.rules)){const R=a.rules[r]=a.rules[r]||{n:0,t:0,on:0,z:0,o:0};for(const k in v)R[k]+=v[k]}return a},{inz:0,sig:0,hoog:0,bek:0,ok:0,nok:0,uitz:0,ap:0,dl:0,af:0,rules:{}});
+  const pc=(a,b)=>b?Math.round(100*a/b)+'%':'—',E=esc,N=nf;
+  const inP=s=>!P.mks||P.mks.includes(s.vorig?s.mk:mkOf(s.first!=null?s.first:s.last)),openP=d.open.filter(inP),byP={};
+  signals.filter(inP).forEach(s=>{const r=reviews[s.id];if(r&&r.v)byP[r.by||'lokaal']=(byP[r.by||'lokaal']||0)+1});
+  const kvH=o=>'<table class="kv">'+Object.entries(o).map(([k,v])=>'<tr><th>'+E(k)+'</th><td>'+E(v)+'</td></tr>').join('')+'</table>';
+  const tr=trendRows();
+  const ux=uitz.filter(x=>!mks.length||(x.tot>=mks[0]+'-01'&&(!x.van||x.van<=mks[mks.length-1]+'-31')));
+  const periodeTxt=P.mks?P.l.replace(/^Kwartaal/,'kwartaal'):fmtD(stats.from)+' t/m '+fmtD(stats.to);
+  return'<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport dossierinzage '+E(P.mks?P.k:fmtD(stats.from)+' '+fmtD(stats.to))+'</title><style>'+
+  '@page{size:A4;margin:18mm 16mm}body{font:11pt/1.5 "Segoe UI",Calibri,Arial,sans-serif;color:#1d2430;max-width:180mm;margin:24px auto;padding:0 16px}h1{font-size:19pt;margin:0 0 4px}h2{font-size:13pt;margin:22px 0 6px;border-bottom:1px solid #cfd6df;padding-bottom:3px}'+
+  'p{margin:6px 0}.meta{color:#5a6676;font-size:9.5pt}table{border-collapse:collapse;width:100%;margin:6px 0;font-size:10pt}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #e3e8ee;vertical-align:top}thead th{background:#f2f5f8;font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}'+
+  '.kv th{width:38%;font-weight:500;color:#3c4757}.tiles{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tile{border:1px solid #cfd6df;border-radius:6px;padding:8px 10px;min-width:30mm}.tile b{display:block;font-size:15pt}.tile span{font-size:9pt;color:#5a6676}'+
+  '.note{font-size:9pt;color:#5a6676}.pr{margin:12px 0}@media print{.pr{display:none}body{margin:0;max-width:none}h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}</style></head><body>'+
+  '<p class="pr"><button onclick="print()">Afdrukken of opslaan als PDF</button></p>'+
+  '<h1>Rapport controle dossierinzage en toegangsrechten</h1><p class="meta">'+E(org&&org.naam||'Organisatie')+' · periode '+E(periodeTxt)+' · gemaakt op '+E(now.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}))+' door '+E(session&&session.name||reviewerName(myId))+' · controlecode '+E(fp)+'</p>'+
+  '<h2>Samenvatting</h2><div class="tiles"><div class="tile"><b>'+N(T.inz)+'</b><span>inzages gecontroleerd, allemaal</span></div><div class="tile"><b>'+N(T.sig)+'</b><span>signalen</span></div><div class="tile"><b>'+pc(T.bek,T.sig)+'</b><span>beoordeeld</span></div><div class="tile"><b>'+N(T.nok)+'</b><span>niet in orde</span></div><div class="tile"><b>'+N(T.ap)+'</b><span>gemeld bij de AP</span></div></div>'+
+  '<p>In deze periode zijn alle '+N(T.inz)+' inzages in het dossier naast de zorgcontacten en de rechten gelegd, niet alleen een steekproef. Daaruit kwamen '+N(T.sig)+' signalen, waarvan '+N(T.hoog)+' met een hoog risico. '+N(T.bek)+' signalen zijn beoordeeld: '+N(T.ok)+' in orde, '+N(T.nok)+' niet in orde en '+N(T.uitz)+' nog uit te zoeken. '+N(T.sig-T.bek)+' signalen staan nog open.</p>'+
+  (per.length>1?'<h2>Per maand</h2><table><thead><tr><th>Maand</th><th class="n">Inzages</th><th class="n">Signalen</th><th class="n">Hoog</th><th class="n">Beoordeeld</th><th class="n">Niet in orde</th><th class="n">Gemeld bij de AP</th></tr></thead><tbody>'+per.map(x=>'<tr><td>'+E(mkLabel(x.mk))+'</td><td class="n">'+N(x.s.inz)+'</td><td class="n">'+N(x.s.sig)+'</td><td class="n">'+N(x.s.hoog)+'</td><td class="n">'+pc(x.s.bek,x.s.sig)+'</td><td class="n">'+N(x.s.nok)+'</td><td class="n">'+N(x.s.ap)+'</td></tr>').join('')+'</tbody></table>':'')+
+  '<h2>Uitkomst per regel</h2><table><thead><tr><th>Regel</th><th class="n">Signalen</th><th class="n">In orde</th><th class="n">Niet in orde</th><th class="n">Uitzoeken</th><th class="n">Open</th></tr></thead><tbody>'+
+  RULES.filter(r=>T.rules[r.id]).map(r=>{const x=T.rules[r.id];return'<tr><td>'+E(r.naam)+' <span class="note">'+r.id+'</span></td><td class="n">'+x.n+'</td><td class="n">'+x.t+'</td><td class="n">'+x.on+'</td><td class="n">'+x.z+'</td><td class="n">'+x.o+'</td></tr>'}).join('')+'</tbody></table>'+
+  '<h2>Afhandeling van wat niet in orde was</h2>'+kvH({'Niet in orde of nog uit te zoeken':N(T.nok+T.uitz),'Bepaald: datalek, niet gemeld bij de AP':N(T.dl),'Gemeld bij de AP':N(T.ap),'Afgehandeld':N(T.af)})+
+  (tr?'<h2>Trend per afdeling</h2><table><thead><tr><th>Afdeling</th>'+tr.mks.map(mk=>'<th class="n">'+E(mkLabel(mk))+'</th>').join('')+'</tr></thead><tbody>'+tr.rows.map(r=>'<tr><td>'+E(AFD[r.a]||r.a)+'</td>'+r.cells.map(c=>'<td class="n">'+(c.r==null?'—':c.r.toLocaleString('nl-NL',{maximumFractionDigits:1}))+'</td>').join('')+'</tr>').join('')+'</tbody></table><p class="note">Signalen per 1.000 inzages, per afdeling van de medewerker.</p>':'')+
+  '<h2>Wat is wel en niet gecontroleerd</h2>'+kvH(d.scope)+
+  (ux.length?'<h2>Uitzonderingen in deze periode</h2><table><thead><tr><th>Medewerker</th><th>Regel</th><th>Tot</th><th>Reden</th><th>Vastgelegd door</th></tr></thead><tbody>'+ux.map(x=>'<tr><td>'+E(empPseudo(x.gebruiker))+'</td><td>'+E(x.regel==='alle'?'alle regels':x.regel)+'</td><td>'+E(fmtD(Date.parse(x.tot)))+'</td><td>'+E(x.reden)+'</td><td>'+E(reviewerName(x.by))+'</td></tr>').join('')+'</tbody></table>':'')+
+  '<h2>Wie heeft beoordeeld</h2>'+kvH(Object.keys(byP).length?Object.fromEntries(Object.entries(byP).map(([k,v])=>[reviewerName(k),v+' oordelen'])):{'Nog niemand':'—'})+
+  '<h2>Nog te bekijken, hoogste risico eerst</h2>'+(openP.length?'<table><thead><tr><th>Wat valt op</th><th>Medewerker</th><th class="n">Score</th><th>Laatste inzage</th></tr></thead><tbody>'+openP.slice(0,25).map(s=>'<tr><td>'+E(RULE[s.rule].naam)+(s.vorig?' <span class="note">uit '+E(mkLabel(s.mk))+'</span>':'')+'</td><td>'+E(empPseudo(s.gebruiker))+'</td><td class="n">'+s.score+'</td><td>'+E(s.last?fmtD(s.last):'—')+'</td></tr>').join('')+'</tbody></table>'+(openP.length>25?'<p class="note">En '+(openP.length-25)+' meer. De volledige lijst staat in de CSV-export.</p>':''):'<p>Alles is bekeken.</p>')+
+  '<h2>Verantwoording</h2><p class="note">Medewerkers en patiënten staan in dit rapport als code. De code is af te leiden met de wachtwoordzin van de organisatie, niet zonder. Dit rapport is gemaakt in de browser van de gebruiker; er zijn geen gegevens naar de leverancier gestuurd. Elk oordeel is vastgelegd met wie en wanneer. De controle ondersteunt het periodiek beoordelen van logging zoals NEN 7510 en NEN 7513 vragen.</p>'+
+  '<p class="note">Gemaakt met AccessGuard van Klinq.</p></body></html>';
+}
+async function repExport(kind){
+  const m=$('#repExportMsg');const pk=($('#repPeriod')||{}).value||'nu';syncMonths();
+  const stamp=new Date().toISOString().slice(0,10),name=kind==='csv'?'accessguard-signalen-'+stamp+'.csv':'accessguard-rapport-'+(pk==='nu'?stamp:pk)+'.html';
+  const r=await saveFile(name,kind==='csv'?'﻿'+signalsCsv():reportHtml(pk),kind==='csv'?'text/csv':'text/html');
+  m.textContent=r==='ok'?(kind==='csv'?'CSV aangeboden. Opent in Excel; medewerkers en patiënten staan erin als code.':'Rapport aangeboden. Open het in de browser en kies Afdrukken om er een PDF van te maken. Word kan het ook openen.'):r==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet in deze weergave. Gebruik Kopieer rapport.';
+  if(r==='ok')log(kind==='csv'?'Signalen gedownload':'Rapport gedownload',kind==='csv'?'CSV met codes':($('#repPeriod').selectedOptions[0]||{}).textContent||pk);
+}
+
 /* ---------- Kluis ---------- */
 function setVault(state,text){
   vaultState=state;
@@ -1854,7 +1912,7 @@ function setVault(state,text){
 async function zipB(u8){if(typeof CompressionStream==='undefined'||typeof Response==='undefined')return null;const st=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
 async function unzipB(u8){const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
 const PART=180000;
-function vaultPayload(){return{reviews,log:logbook,recepten,archief,maanden,uitz,herstel}}
+function vaultPayload(){syncMonths();return{reviews,log:logbook,recepten,archief,maanden,uitz,herstel}}
 async function encryptReviews(){
   const raw=new TextEncoder().encode(JSON.stringify(vaultPayload()));let z=null;try{z=await zipB(raw)}catch(_){z=null}
   if(!dkRaw)dkRaw=crypto.getRandomValues(new Uint8Array(32));
@@ -2143,7 +2201,7 @@ function renderReport(){
     '<h3>Wie heeft beoordeeld</h3>'+kv(Object.keys(d.by).length?Object.fromEntries(Object.entries(d.by).map(([k,v])=>[reviewerName(k),v+' oordelen'])):{'Nog niemand':'—'})+
     '<h3>Nog te bekijken</h3>'+(d.open.length?'<ul class="limits">'+d.open.slice(0,15).map(s=>'<li>'+esc(RULE[s.rule].naam)+' · '+esc(empPseudo(s.gebruiker))+' · score '+s.score+(s.last?' · '+fmtD(s.last):'')+'</li>').join('')+(d.open.length>15?'<li class="muted">en '+(d.open.length-15)+' meer</li>':'')+'</ul>':'<p class="small">Alles is bekeken.</p>')+
     '<p class="muted small">Controlecode '+esc(fp)+'. Medewerkers en patiënten staan in dit rapport als code.</p>';
-  renderHeat();const tb=document.getElementById('trendBox');if(tb)tb.innerHTML=trendHtml();
+  renderHeat();const tb=document.getElementById('trendBox');if(tb)tb.innerHTML=trendHtml();renderRepPeriod();
 }
 function reportText(){
   const d=reportData(),f=d.fol;
@@ -3191,6 +3249,7 @@ async function copy(text,label){
   try{await navigator.clipboard.writeText(text);fb.hidden=true;toast.textContent=label+' gekopieerd'}
   catch(_){fb.hidden=false;fb.value=text;fb.focus();fb.select();toast.textContent='Kopiëren niet toegestaan: de tekst staat geselecteerd hieronder'}
 }
+$('#btnRepHtml').addEventListener('click',()=>repExport('html'));$('#btnRepCsv').addEventListener('click',()=>repExport('csv'));
 $('#btnCopyMd').addEventListener('click',()=>{log('Rapport gekopieerd','Verantwoordingsrapport');copy(reportText(),'Rapport')});
 $('#btnCopyCsv').addEventListener('click',()=>{log('Signalen gekopieerd','Bestand voor Excel, met codes');copy(signalsCsv(),'Signalen')});
 
