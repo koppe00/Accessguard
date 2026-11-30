@@ -24,10 +24,17 @@ obs('Groep vastgelegd met motivatie en vlag',ids.length===g.n&&ids.every(id=>R[i
 obs('Logboek',w.eval("logbook.some(l=>l.a==='Oordeel voor groep vastgelegd')"),'');
 const rep=w.eval('reportHtml()');obs('Rapport telt per signaal en in groep',/in een groep/.test(rep)&&new RegExp(ids.length+' in een groep').test(rep.replace(/\./g,'')),'');
 const csv=w.eval('signalsCsv()');if(csv)obs('CSV kolom beoordeling',/beoordeling/.test(csv.split('\n')[0])&&/in groep/.test(csv),'');
+obs('Na groep: volgende groep aangeboden',!!$('#bulkErr [data-grp]')||w.eval('groepen().length')===0,txt('#bulkErr'));
+obs('Lege balk toont geen invoer',$('#bulkV').hidden&&$('#bulkApply').hidden,'');
+obs('Rapportkaart telt groepsoordelen',/in een groep/.test(txt('#reportCard')),'');
 click($('#bulkUndo'));await sleep(40);obs('Ongedaan maken',ids.every(id=>!(w.eval('reviews')[id]||{}).v),'');
 w.eval(`commitOordeel('${ids[0]}','terecht')`);$('#bulkN').value='Afdeling kijkt volgens afspraak mee';change($('#bulkChk'),true);submit($('#bulkBar'));await sleep(40);
 w.eval(`commitOordeel('${ids[1]}','onderzoek')`);obs('Los oordeel haalt groepsvlag weg',!w.eval('reviews')[ids[1]].g&&!!w.eval('reviews')[ids[2]].g,'');
+obs('Buiten groep gemarkeerd',w.eval('visible().some(s=>!reviews[s.id]&&!groepOk(s))')?$$('#sigBody .fac.los').length>0:true,$$('#sigBody .fac.los').length+' gemarkeerd');
 click($('#chips [data-clear-grp]'));await sleep(30);obs('Groep sluiten',!w.eval('grpFilter')&&$('#bulkBar').hidden,'');
+w.location.hash='overzicht';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(60);
+const gb=$('[data-ovgo="sig-groep"]');obs('Overzicht: knop groepen afhandelen',!!gb,'');if(gb){click(gb);await sleep(80);obs('Knop opent groepenpaneel',w.eval('currentView')==='signalen'&&!!$('#groepBox details.groepen[open]'),'')}
+w.location.hash='signalen';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(60);
 // sector
 obs('Ziekenhuis: patiënt',/Patiënt/.test(txt('#sigHead'))&&w.eval('sectorNu()')==='ziekenhuis','');
 w.location.hash='inrichting';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(60);

@@ -203,8 +203,11 @@ ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .whochip{display:inline-block;font:500 11.5px var(--f-body);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--laag) 12%,transparent);color:var(--laag);white-space:nowrap}
 fieldset.prep{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0;display:flex;flex-direction:column;gap:6px}
 fieldset.prep legend{padding:0 4px}
+#bulkBar [hidden]{display:none!important}
 details.groepen{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;background:var(--surface)}
 details.groepen summary{cursor:pointer}
+#bulkBar,#groepBox{scroll-margin-top:80px}
+.fac.los{border-color:var(--hoog);color:var(--hoog);font-weight:600}
 details.groepen>p{margin:8px 0}
 .grplist{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:6px}
 .grplist li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
@@ -1630,7 +1633,7 @@ self.onmessage=async e=>{
 <script>
 const DAY=864e5;
 const P_=x=>String(x).replace('.',',');
-const APP_VERSIE='2026.11.30b';
+const APP_VERSIE='2026.11.30c';
 /* Woordkeus per sector: ziekenhuis = patiënt, VVT en GGZ = cliënt. Eén vertaalpunt voor scherm, export en klembord. */
 const SECTOREN=[['ziekenhuis','Ziekenhuis','patiënten'],['vvt','VVT (verpleeg-, verzorgingshuizen en thuiszorg)','cliënten'],['ggz','GGZ','cliënten']];
 function sectorNu(){try{return(org&&org.sector)||'ziekenhuis'}catch(_){return'ziekenhuis'}}
@@ -2116,14 +2119,15 @@ function renderOverzicht(){
   for(let k=11;k>=0;k--){const d=new Date(now);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-k);ms.push(d.toISOString().slice(0,7))}
   const first=Object.keys(M).sort()[0]||ms[ms.length-1];
   let proef='';if(org&&org.plan==='proef'&&typeof pocCriteria==='function'){try{const C=pocCriteria(),ok=C.filter(c=>c.s==='ok').length;proef='<div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span class="small"><b>Proefperiode:</b> dag '+trialDay(org)+' van '+POC_DAYS+' · '+ok+' van '+C.length+' criteria gehaald</span><button class="linkbtn small" type="button" data-ovgo="poc">Naar de proefperiode</button></div>'}catch(_){}}
-  b.innerHTML='<div class="savewarn-slot">'+saveWarnHtml()+'</div>'+proef+
-    '<div class="card nextstep"><span class="eyebrow small">Volgende stap</span><h2>'+esc(next.t)+'</h2><p>'+esc(next.d)+'</p><div class="row"><button class="btn primary" type="button" data-ovgo="'+next.go+'">'+esc(next.b)+'</button>'+(!real?'<button class="btn" type="button" data-ovgo="assistent">Eigen bestanden inlezen</button>':'')+(vorig.length?'<button class="btn" type="button" data-ovgo="sig-vorig">'+vorig.length+' open uit eerdere maanden</button>':'')+'</div></div>'+
+  const gsOv=can('oordeel')?groepen():[];
+  b.innerHTML='<div class="savewarn-slot">'+saveWarnHtml()+'</div>'+
+    '<div class="card nextstep"><span class="eyebrow small">Volgende stap</span><h2>'+esc(next.t)+'</h2><p>'+esc(next.d)+'</p><div class="row"><button class="btn primary" type="button" data-ovgo="'+next.go+'">'+esc(next.b)+'</button>'+(next.go==='sig-open'&&gsOv.length?'<button class="btn" type="button" data-ovgo="sig-groep">Groepen afhandelen ('+gsOv.length+')</button>':'')+(!real?'<button class="btn" type="button" data-ovgo="assistent">Eigen bestanden inlezen</button>':'')+(vorig.length?'<button class="btn" type="button" data-ovgo="sig-vorig">'+vorig.length+' open uit eerdere maanden</button>':'')+'</div></div>'+proef+
     '<div class="card"><div class="head"><h3>Deze maand</h3><span class="tag">'+esc(per)+'</span></div><ol class="mstep">'+steps.map(([t,d,ok,cur,go],i)=>'<li class="'+(ok?'ok':cur?'cur':'')+'"><span class="n">'+(i+1)+'</span><div><b>'+esc(t)+'</b> '+st(ok,cur)+'<br><span class="small muted">'+esc(d)+'</span></div><button class="linkbtn small" type="button" data-ovgo="'+go+'">Openen</button></li>').join('')+'</ol></div>'+
     '<div class="card"><div class="head"><h3>Welke maanden zijn gecontroleerd?</h3></div><div class="mgrid">'+ms.map(mk=>{const ok=!!M[mk],before=mk<first;return'<span class="mcell '+(ok?'ok':before?'pre':'miss')+'" title="'+esc(mkLabel(mk))+(ok?': gecontroleerd':before?': voor de start':': ontbreekt')+'"><b>'+['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][+mk.slice(5,7)-1]+'</b><span>'+(ok?'✓':before?'·':'ontbreekt')+'</span></span>'}).join('')+'</div><p class="small muted">'+(real?'Bijgehouden in de kluis. Een maand telt als gecontroleerd zodra de bestanden van die maand zijn ingelezen.':'Voorbeeld op basis van de voorbeeldgegevens.')+'</p></div>'+
     '<div class="tiles">'+'<div class="tile"><b>'+nf(stats.inzages||0)+'</b><span>inzages, allemaal gecontroleerd</span></div><div class="tile hoog"><b>'+hoog.length+'</b><span>hoog risico, nog te bekijken</span></div><div class="tile"><b>'+open.length+'</b><span>nog te bekijken</span></div><div class="tile"><b>'+fol.length+'</b><span>nog af te handelen</span></div></div>';
 }
-function ovGo(g){if(g.startsWith('sig-')){filter={'sig-open':'open','sig-vervolg':'vervolg','sig-vorig':'vorig'}[g];soort='';zoekQ='';const zi=$('#zoekInp');if(zi)zi.value='';empFilter=null;grpFilter=null;viewMode='signaal';sortBy='score';
-  const v=signals.filter(matchF).sort((a,b)=>b.score-a.score);openId=g==='sig-open'&&v[0]?v[0].id:null;location.hash='signalen';show();renderChips();renderTable();if(openId){const r=document.querySelector('tr.sig[data-id="'+openId+'"]');r&&r.focus()}return}
+function ovGo(g){if(g.startsWith('sig-')){filter={'sig-open':'open','sig-groep':'open','sig-vervolg':'vervolg','sig-vorig':'vorig'}[g];if(g==='sig-groep')grpOpen=true;soort='';zoekQ='';const zi=$('#zoekInp');if(zi)zi.value='';empFilter=null;grpFilter=null;viewMode='signaal';sortBy='score';
+  const v=signals.filter(matchF).sort((a,b)=>b.score-a.score);openId=g==='sig-open'&&v[0]?v[0].id:null;location.hash='signalen';show();renderChips();renderTable();if(g==='sig-groep'){const gb=document.getElementById('groepBox');if(gb&&gb.scrollIntoView)gb.scrollIntoView({block:'start'});const fb=gb&&gb.querySelector('[data-grp]');fb&&fb.focus({preventScroll:true});return}if(openId){const r=document.querySelector('tr.sig[data-id="'+openId+'"]');r&&r.focus()}return}
   location.hash=g;show()}
 
 /* ---------- Opzoeken: een patiënt of een medewerker, met doelbinding ---------- */
@@ -2363,7 +2367,7 @@ function renderTable(){
       '<td class="c-score"><div class="score '+s.sev+'"><b>'+s.score+'</b><div class="bar"><i style="width:'+s.score+'%"></i></div><span class="pill '+s.sev+'" style="align-self:flex-start">'+SEVL[s.sev]+'</span></div></td>'+
       '<td class="c-what" data-l="Wat valt op"><b style="font-weight:500" title="Regel '+r.id+'">'+esc(r.naam)+'</b>'+(s.vorig?'<br><span class="fac">uit '+esc(mkLabel(s.mk))+'</span>':'')+(s.uitz?'<br><span class="fac">uitgezonderd</span>':'')+'</td>'+
       '<td class="c-time" data-l="Laatste inzage">'+tijd+'</td><td class="c-emp" data-l="Medewerker">'+who(s)+'</td><td class="c-pat" data-l="Patiënt">'+patLabel(s)+'</td>'+
-      '<td class="c-det" data-l="Details">'+esc(s.detail)+(s.factors.length?'<div>'+s.factors.map(f=>'<span class="fac">'+esc(f)+'</span>').join('')+'</div>':'')+'</td>'+
+      '<td class="c-det" data-l="Details">'+esc(s.detail)+(s.factors.length||(grpFilter&&!reviewed(s)&&!groepOk(s))?'<div>'+(grpFilter&&!reviewed(s)&&!s.uitz&&!groepOk(s)?'<span class="fac los">Los beoordelen, valt buiten de groep</span>':'')+s.factors.map(f=>'<span class="fac">'+esc(f)+'</span>').join('')+'</div>':'')+'</td>'+
       '<td class="c-oord" data-l="Oordeel"><select class="oordeel'+(pv!=null?' pending':'')+'" data-v="'+(pv!=null?pv:v)+'" data-id="'+s.id+'" aria-label="Oordeel" id="o-'+s.id+'"'+(can('oordeel')?'':' disabled')+'>'+
         [['','Nog bekijken'],['terecht','In orde'],['onterecht','Niet in orde'],['onderzoek','Nog uitzoeken']].map(([k,l])=>'<option value="'+k+'"'+(k===(pv!=null?pv:v)?' selected':'')+'>'+l+'</option>').join('')+
       '</select>'+(pv!=null?'<span class="small" style="display:block;margin-top:4px;color:var(--midden)">nog niet vastgelegd</span>':'')+(v?'<span class="muted" style="display:block;font-size:11.5px;margin-top:4px">'+esc(reviewerName(rv.by))+(rv.at?' · '+fmtShort(rv.at):'')+'</span>':'')+(needsFollow(s)?'<span class="fac" style="border-color:var(--midden);color:var(--midden)">nog afhandelen</span>':'')+'</td></tr>';
@@ -2408,10 +2412,10 @@ function renderBulk(){
   const sel=$('#bulkV');[...sel.options].forEach(o=>{o.disabled=!!grpFilter&&o.value!=='terecht'});if(grpFilter)sel.value='terecht';
   const v=sel.value,all=visible().filter(s=>!s.uitz&&!reviewed(s)),list=bulkList(v),apart=all.length-list.length;
   const wie=grpFilter?'in deze groep':'van deze medewerker';
-  let t=list.length?'<b>'+list.length+' signa'+(list.length===1?'al':'len')+' '+wie+'</b> nog niet bekeken. ':apart?'<b>Hier valt niets in één keer als In orde af te handelen.</b>':'<b>Alle signalen '+wie+' zijn bekeken.</b> ';
+  let t=list.length?'<b>'+list.length+' signa'+(list.length===1?'al':'len')+' '+wie+'</b> nog niet bekeken. ':apart?(lastBulk&&grpFilter?'<b>Groep afgehandeld.</b>':'<b>Hier valt niets in één keer als In orde af te handelen.</b>'):'<b>Alle signalen '+wie+' zijn bekeken.</b> ';
   if(list.length)t+=grpFilter?'Kijk ze hieronder door. Verklaart één reden ze allemaal, leg dan in één keer In orde vast. Twijfel je bij één signaal, beoordeel dat eerst los.':'Geef ze in één keer hetzelfde oordeel, bijvoorbeeld bij een testaccount of één situatie die alles verklaart.';
   if(apart>0)t+=' '+apart+' met hoog risico of een gevoelige soort beoordeel je los.';
-  $('#bulkCount').innerHTML=t;bar.hidden=false;$('#bulkApply').disabled=!list.length;$('#bulkApply').textContent=list.length?'Leg vast voor '+list.length:'Toepassen';
+  $('#bulkCount').innerHTML=t;bar.hidden=false;bar.querySelectorAll('label,select,input,#bulkApply').forEach(el=>{el.hidden=!list.length});$('#bulkApply').disabled=!list.length;$('#bulkApply').textContent=list.length?'Leg vast voor '+list.length:'Toepassen';
 }
 function followHtml(s){
   const r=reviews[s.id]||{},f=r.f||{};if(!(r.v==='onterecht'||r.v==='onderzoek'))return'';
@@ -2504,6 +2508,7 @@ function renderReport(){
   const d=reportData(),t=d.tot,f=d.fol;
   $('#reportCard').innerHTML='<div class="head"><h2>Rapport controle dossierinzage en toegangsrechten</h2><span class="tag">Periode '+fmtD(stats.from)+' – '+fmtD(stats.to)+'</span></div>'+
     '<p style="max-width:72ch">Alle '+nf(stats.inzages)+' inzages in deze periode zijn gecontroleerd, niet alleen een steekproef. Er zijn '+signals.length+' signalen. Daarvan zijn er '+(signals.length-t.open)+' bekeken: '+t.terecht+' in orde, '+t.onterecht+' niet in orde en '+t.onderzoek+' nog uit te zoeken.</p>'+
+    (()=>{let i=0,g=0;signals.forEach(x=>{const r=reviews[x.id];if(r&&r.v){if(r.g)g++;else i++}});return g?'<p class="small" style="max-width:72ch">'+i+' oordelen zijn per signaal gegeven en '+g+' in een groep, met één motivatie voor vergelijkbare signalen. Hoog risico en gevoelige soorten zijn altijd los beoordeeld.</p>':''})()+
     (d.sameHand?'<p class="small muted" style="max-width:72ch">Ter info: dezelfde persoon heeft de koppeling goedgekeurd en signalen beoordeeld. Bij een klein team is dat normaal.</p>':'')+
     '<div class="tiles" style="margin:10px 0"><div class="tile"><b>'+nf(stats.inzages)+'</b><span>inzages gecontroleerd</span></div><div class="tile"><b>'+signals.length+'</b><span>signalen</span></div><div class="tile"><b>'+(signals.length?Math.round(100*(signals.length-t.open)/signals.length):0)+'%</b><span>beoordeeld</span></div><div class="tile'+(t.onterecht?' hoog':'')+'"><b>'+t.onterecht+'</b><span>niet in orde</span></div><div class="tile"><b>'+f.ap+'</b><span>gemeld bij de AP</span></div></div>'+
     '<h3>Uitkomst per regel</h3>'+
@@ -3486,10 +3491,12 @@ $('#bulkBar').addEventListener('submit',e=>{
   $('#bulkN').value='';$('#bulkChk').checked=false;
   log('Oordeel voor groep vastgelegd',list.length+' signalen · '+(k==='groep'?RULE[grpFilter.rule].naam+' · '+afdNaam(grpFilter.afd):empPseudo(empFilter))+' · '+OORDEEL[v]+' · '+n);
   scheduleSave();renderSignals();renderReport();
-  er.innerHTML='<span class="toast">Vastgelegd voor '+list.length+' signalen.</span> <button class="linkbtn small" type="button" id="bulkUndo">Ongedaan maken</button>';
+  const nx=k==='groep'?groepen()[0]:null;
+  er.innerHTML='<span class="toast">Vastgelegd voor '+list.length+' signalen.</span> <button class="linkbtn small" type="button" id="bulkUndo">Ongedaan maken</button>'+(nx?' <button class="btn" type="button" data-grp="'+esc(nx.rule+'|'+nx.afd)+'">Volgende groep: '+esc(RULE[nx.rule].naam)+' · '+esc(afdNaam(nx.afd))+' ('+nx.n+')</button>':k==='groep'?' <button class="linkbtn small" type="button" data-clear-grp="1">Terug naar alle signalen</button>':'');
 });
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-grp]');if(g){const [rule,afd]=g.dataset.grp.split('|');grpFilter={rule,afd};empFilter=null;filter='open';openId=null;$('#bulkErr').textContent='';renderChips();renderTable();const bb=$('#bulkBar');if(bb.scrollIntoView)bb.scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('#bulkN').focus({preventScroll:true}),300);return}
+  if(e.target.closest('#bulkErr [data-clear-grp]')){grpFilter=null;$('#bulkErr').textContent='';renderChips();renderTable();return}
   if(e.target.closest('#bulkUndo')&&lastBulk){for(const [id,r] of Object.entries(lastBulk.prev)){if(r)reviews[id]=r;else delete reviews[id]}log('Groepsoordeel ongedaan gemaakt',lastBulk.n+' signalen');lastBulk=null;$('#bulkErr').textContent='Ongedaan gemaakt.';scheduleSave();renderSignals();renderReport()}
 });
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('groepen'))grpOpen=e.target.open},true);
