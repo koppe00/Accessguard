@@ -11,7 +11,7 @@ ORG = {"@type":"Organization","@id":BASE+"#org","name":"Klinq","url":BASE,"logo"
 APP = {"@type":"SoftwareApplication","@id":BASE+"#accessguard","name":"AccessGuard","applicationCategory":"BusinessApplication","operatingSystem":"Webbrowser",
        "description":"Controleert alle dossierinzages en toegangsrechten volgens NEN 7513 en NEN 7510. Gegevens blijven op de eigen computer.",
        "publisher":{"@id":BASE+"#org"},
-       "offers":{"@type":"Offer","price":"99.00","priceCurrency":"EUR","description":"Per organisatie per maand, exclusief btw. 30 dagen gratis proefperiode."}}
+       "offers":{"@type":"Offer","price":"299.00","priceCurrency":"EUR","description":"Per organisatie per maand, exclusief btw. 30 dagen gratis proefperiode."}}
 pages = []
 
 def page(path, title, desc, body, active=None, ld=None, crumbs=None):
@@ -90,18 +90,18 @@ fq, fqld = faq([
  ("Gaan patiëntgegevens naar Klinq?", "Nee. AccessGuard verwerkt alles op de computer van de gebruiker. Gegevens van patiënten en medewerkers gaan niet naar ons. Je kunt dat zelf testen: de controles werken ook zonder internetverbinding."),
  ("Welke systemen worden ondersteund?", "AccessGuard werkt met exportbestanden uit het EPD of ECD en het personeelssysteem. Bestanden volgens onze <a href=\"aanleveren/\">aanleverspecificatie</a> werken direct. Wijken de kolommen af, dan maakt de assistent een koppeling. Die ziet alleen de opbouw van de bestanden, geen namen of nummers."),
  ("Beslist AccessGuard of een medewerker iets fout deed?", "Nee. AccessGuard maakt signalen. Een mens beoordeelt elk signaal en legt het oordeel vast, met een toelichting. Dat past bij de AVG (artikel 22)."),
- ("Wat kost het?", "€ 99 per maand per organisatie, exclusief btw, ongeacht het aantal gebruikers. De eerste 30 dagen zijn gratis."),
+ ("Wat kost het?", "€ 299 per maand per organisatie, exclusief btw, ongeacht het aantal gebruikers. De eerste 30 dagen zijn gratis."),
  ("Is AccessGuard al gecertificeerd?", "Nog niet. AccessGuard is in de pilotfase. Een externe pentest en ondertekenen met een certificaat staan gepland. Elke versie heeft al een openbare vingerafdruk. Op de pagina <a href=\"veiligheid/\">Veiligheid</a> zie je per onderdeel wat er al is en wat er nog komt."),
 ])
 page("", "Klinq · Toezicht op dossierinzage voor de zorg met AccessGuard",
- "AccessGuard controleert alle dossierinzages volgens NEN 7513, niet een steekproef. Gegevens blijven bij jullie. € 99 per maand, 30 dagen gratis proberen.",
+ "AccessGuard controleert alle dossierinzages volgens NEN 7513, niet een steekproef. Gegevens blijven bij jullie. € 299 per maand, 30 dagen gratis proberen.",
  f'''<section class="hero"><div class="wrap grid2">
 <div class="stack">
 <span class="eyebrow">Toezicht op dossierinzage · NEN 7513</span>
 <h1>Wie keek in welk dossier, en had daar een reden voor?</h1>
 <p class="lead">AccessGuard controleert álle inzages in het EPD of ECD, niet een steekproef. Je ziet alleen wat aandacht vraagt. En de gegevens verlaten jullie organisatie niet.</p>
 <div class="btns"><a class="btn primary" href="app/">Start 30 dagen gratis</a><a class="btn" href="hoe-het-werkt/">Bekijk hoe het werkt</a></div>
-<p class="note">€ 99 per maand per organisatie · geen betaalgegevens nodig voor de proef</p>
+<p class="note">€ 299 per maand per organisatie · geen betaalgegevens nodig voor de proef</p>
 </div>
 {LOGSTREAM}
 </div></section>
@@ -110,7 +110,7 @@ page("", "Klinq · Toezicht op dossierinzage voor de zorg met AccessGuard",
 <div><b>100%</b><span>van de inzages gecontroleerd, elke maand</span></div>
 <div><b>0</b><span>patiëntgegevens naar de leverancier</span></div>
 <div><b>12</b><span>controles op inzage en toegangsrechten</span></div>
-<div><b>€ 99</b><span>per maand, voor de hele organisatie</span></div>
+<div><b>€ 299</b><span>per maand, voor de hele organisatie</span></div>
 </div></div></section>
 
 <section class="band"><div class="wrap">
@@ -293,12 +293,12 @@ pfq, pfqld = faq([
  ("Telt het aantal gebruikers mee?", "Nee. Eén prijs per organisatie. Meestal werken één of twee mensen met AccessGuard, bijvoorbeeld een privacy officer en iemand van interne controle."),
  ("Hoe zeg ik op?", "Maandelijks. Je gegevens staan bij jullie, dus er is niets om terug te halen."),
 ])
-page("prijs/", "Prijs en proefperiode AccessGuard · € 99 per maand · Klinq",
- "AccessGuard kost € 99 per maand per organisatie, exclusief btw, ongeacht het aantal gebruikers. Begin met 30 dagen gratis met jullie eigen gegevens.",
+page("prijs/", "Prijs en proefperiode AccessGuard · € 299 per maand · Klinq",
+ "AccessGuard kost € 299 per maand per organisatie, exclusief btw, ongeacht het aantal gebruikers. Begin met 30 dagen gratis met jullie eigen gegevens.",
  f'''<section class="hero"><div class="wrap grid2"><div class="stack">
 <!--crumbs--><span class="eyebrow">Prijs</span><h1>Eén prijs voor de hele organisatie</h1>
 <p class="lead">Geen prijs per bed, per gebruiker of per module. Begin met een proefperiode en beslis op basis van jullie eigen gegevens.</p></div>
-<div class="card" style="padding:32px"><span class="tag">AccessGuard</span><div class="price"><b>€ 99</b><span class="note">per maand, excl. btw</span></div><p>€ 119,79 inclusief 21% btw. Maandelijks opzegbaar.</p>
+<div class="card" style="padding:32px"><span class="tag">AccessGuard</span><div class="price"><b>€ 299</b><span class="note">per maand, excl. btw</span></div><p>€ 361,79 inclusief 21% btw. Maandelijks opzegbaar.</p>
 <ul class="checks"><li>Alle 12 controles op inzage en rechten</li><li>Onbeperkt aantal gebruikers</li><li>Assistent voor nieuwe bronnen</li><li>Rapport voor FG en bestuur</li></ul>
 <a class="btn primary" href="../app/">Start 30 dagen gratis</a></div>
 </div></section>

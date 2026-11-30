@@ -14,7 +14,7 @@ await sleep(300);
 act('demo');await waitFor(()=>!$('#app').hidden&&$$('#sigBody tr.sig').length>0,15000);
 obs('Demo',!$('#app').hidden,txt('#userName')+' · tabs: '+visTabs());
 obs('Alle rechten',$$('#sigBody select.oordeel').every(x=>!x.disabled)&&!$('#btnNames').hidden,'oordelen en namen beschikbaar');
-go('abonnement');await sleep(30);obs('Prijs per organisatie',/€ 99,00/.test(txt('#billBox'))&&/€ 119,79/.test(txt('#billBox')),txt('.pricekv').replace(/\s+/g,' '));
+go('abonnement');await sleep(30);obs('Prijs per organisatie',/€ 299,00/.test(txt('#billBox'))&&/€ 361,79/.test(txt('#billBox')),txt('.pricekv').replace(/\s+/g,' '));
 go('team');await sleep(30);obs('Team zonder rollen',!/Rol/.test(txt('#teamBox thead')),txt('#teamBox thead')+' · '+$$('#teamBox tbody tr').length+' personen');
 click($('#btnLogout'));await waitFor(()=>!$('#gate').hidden);
 click($('[data-act="sso"][data-p="entra"]'));await sleep(20);$('#gEmail').value='e.koppel@zorgnoord.nl';$('#gName').value='Eric Koppel';submit($('[data-form="sso"]'));await sleep(30);
@@ -32,7 +32,7 @@ obs('Stap wachtwoordzin zonder CISO',/Wachtwoordzin/.test(txt('.obmain h2'))&&!/
 const PH='paars konijn zwemt naar Texel';$('#kA').value=PH;$('#kB').value=PH;act('setkey');await waitFor(()=>/Controlecode/.test(txt('#gateBody')),8000);act('obnext');await sleep(20);
 obs('Stap bronnen',/vier stappen/.test(txt('#gateBody')),'');act('obnext');await sleep(20);
 obs('Standaard proef',/Proefperiode van 30 dagen/.test(txt('#gateBody'))&&$('#pl-proef').checked,'');click($('[data-plan="abonnement"]'));await sleep(10);
-obs('Stap abonnement',/€ 99,00/.test(txt('#gateBody'))&&/€ 119,79/.test(txt('#gateBody')),txt('.pricekv').replace(/\s+/g,' '));act('obnext');await sleep(10);obs('Betalen verplicht bij abonnement',/betaling/.test(txt('#obErr')),txt('#obErr'));act('paydemo');await sleep(10);act('obnext');await sleep(20);
+obs('Stap abonnement',/€ 299,00/.test(txt('#gateBody'))&&/€ 361,79/.test(txt('#gateBody')),txt('.pricekv').replace(/\s+/g,' '));act('obnext');await sleep(10);obs('Betalen verplicht bij abonnement',/betaling/.test(txt('#obErr')),txt('#obErr'));act('paydemo');await sleep(10);act('obnext');await sleep(20);
 obs('Klaar',/Klaar/.test(txt('.obmain h2')),$$('.obmain .checks li').map(l=>l.textContent.replace(/\s+/g,' ')).join(' | '));
 click($$('[data-act="obfinish"]')[0]);await waitFor(()=>!$('#app').hidden,15000);await sleep(300);
 obs('Naar Bron koppelen',w.eval('currentView')==='assistent',w.eval('currentView'));

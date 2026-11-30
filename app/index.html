@@ -48,7 +48,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .card .head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .tag{font:500 11.5px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .mapping{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:6px 10px;align-items:center;font-size:13px}
-.mapping select,.inp{width:100%;font:13px var(--f-mono);padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink)}
+.mapping select,.inp{width:100%;font:14px var(--f-body);padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink)}
 input[type=file]{font-size:13px;max-width:100%}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
@@ -1324,7 +1324,7 @@ function autoRecipe(){
   const covered=new Set(RA.map(r=>map[r]||r));let breed=EA.filter(e=>!covered.has(e)&&!/interface|it /i.test(e));
   if(afdOnzeker.length){const BROAD=/radiolog|apothe|pharma|spoed|emergenc|seh|laborat|anesthes/i;const weg=breed.filter(e=>!BROAD.test(e));breed=breed.filter(e=>BROAD.test(e));if(weg.length)steps.push('Niet automatisch op "mag alles zien" gezet, omdat niet alle afdelingsnamen te vertalen waren: '+weg.join(', ')+'.')}
   if(breed.length)steps.push('Afdelingen zonder eigen zorgcontacten, ingesteld als "mag alles zien": '+breed.join(', ')+'.');
-  const recept={naam:'Koppeling '+logT.n.replace(/\.(csv|txt)$/i,''),sector:/client|cliënt|verblijf|locatie/i.test(Rl.t.headers.join(' '))?'vvt':'ziekenhuis',
+  const recept={naam:'Koppeling '+new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})+' ('+logT.n.replace(/\.(csv|txt|xlsx|json|ndjson)$/i,'')+')',sector:/client|cliënt|verblijf|locatie/i.test(Rl.t.headers.join(' '))?'vvt':'ziekenhuis',
     inzagelog:{tabel:logT.n,tijdstip:H(logT)[ti],tijdformaat:fmtOf(logT.t,ti),gebruiker:H(logT)[empKey.i],patient:H(logT)[relKey.i],actie:ai!=null?H(logT)[ai]:null,inzage_acties:ins,btg_acties:btg,negeer_acties:neg,reden:ri>=0?H(logT)[ri]:null,uitsluiten_accounts:excl},
     medewerkers:{tabel:E.n,koppelsleutel:H(E)[ek],koppel_fallback:empty&&an>=0&&vl>=0?'achternaam_voorletter':'geen',achternaam:an>=0?H(E)[an]:null,voorletters:vl>=0?H(E)[vl]:null,naam:nm>=0?H(E)[nm]:null,afdeling:H(E)[useEmpAfd],functie:fn>=0?H(E)[fn]:null,uit_dienst:ud>=0?H(E)[ud]:null,uit_dienst_formaat:ud>=0?fmtOf(E.t,ud):null,actief:act>=0?H(E)[act]:null},
     relaties:{tabel:Rl.n,patient:H(Rl)[rp],afdeling:H(Rl)[ra],datum:H(Rl)[rd],datum_tot:rdt>=0?H(Rl)[rdt]:null,datumformaat:fmtOf(Rl.t,rd),lege_einddatum:rdt>=0&&filledEnd===0?'lopend':'zelfde_dag',soort:rs>=0?H(Rl)[rs]:null,lopend_soorten:lopend},
@@ -1619,7 +1619,7 @@ self.onmessage=async e=>{
 <script>
 const DAY=864e5;
 const P_=x=>String(x).replace('.',',');
-const APP_VERSIE='2026.11.29.3';
+const APP_VERSIE='2026.11.30';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtD=t=>{if(t==null||isNaN(t))return'—';return new Date(t).toLocaleDateString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'})};
@@ -2081,10 +2081,11 @@ function renderOverzicht(){
   const M=real?maanden:(()=>{const o={};Object.keys(stats.perMaand||{}).forEach(k=>o[k]={});return o})(),now=stats.to||Date.now(),ms=[];
   for(let k=11;k>=0;k--){const d=new Date(now);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-k);ms.push(d.toISOString().slice(0,7))}
   const first=Object.keys(M).sort()[0]||ms[ms.length-1];
-  b.innerHTML='<div class="savewarn-slot">'+saveWarnHtml()+'</div>'+
+  let proef='';if(org&&org.plan==='proef'&&typeof pocCriteria==='function'){try{const C=pocCriteria(),ok=C.filter(c=>c.s==='ok').length;proef='<div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span class="small"><b>Proefperiode:</b> dag '+trialDay(org)+' van '+POC_DAYS+' · '+ok+' van '+C.length+' criteria gehaald</span><button class="linkbtn small" type="button" data-ovgo="poc">Naar de proefperiode</button></div>'}catch(_){}}
+  b.innerHTML='<div class="savewarn-slot">'+saveWarnHtml()+'</div>'+proef+
     '<div class="card nextstep"><span class="eyebrow small">Volgende stap</span><h2>'+esc(next.t)+'</h2><p>'+esc(next.d)+'</p><div class="row"><button class="btn primary" type="button" data-ovgo="'+next.go+'">'+esc(next.b)+'</button>'+(!real?'<button class="btn" type="button" data-ovgo="assistent">Eigen bestanden inlezen</button>':'')+(vorig.length?'<button class="btn" type="button" data-ovgo="sig-vorig">'+vorig.length+' open uit eerdere maanden</button>':'')+'</div></div>'+
     '<div class="card"><div class="head"><h3>Deze maand</h3><span class="tag">'+esc(per)+'</span></div><ol class="mstep">'+steps.map(([t,d,ok,cur,go],i)=>'<li class="'+(ok?'ok':cur?'cur':'')+'"><span class="n">'+(i+1)+'</span><div><b>'+esc(t)+'</b> '+st(ok,cur)+'<br><span class="small muted">'+esc(d)+'</span></div><button class="linkbtn small" type="button" data-ovgo="'+go+'">Openen</button></li>').join('')+'</ol></div>'+
-    '<div class="card"><div class="head"><h3>Welke maanden zijn gecontroleerd?</h3></div><div class="mgrid">'+ms.map(mk=>{const ok=!!M[mk],before=mk<first;return'<span class="mcell '+(ok?'ok':before?'pre':'miss')+'" title="'+esc(mkLabel(mk))+(ok?': gecontroleerd':before?': voor de start':': ontbreekt')+'"><b>'+esc(MAAND[+mk.slice(5,7)-1].slice(0,3))+'</b><span>'+(ok?'✓':before?'·':'ontbreekt')+'</span></span>'}).join('')+'</div><p class="small muted">'+(real?'Bijgehouden in de kluis. Een maand telt als gecontroleerd zodra de bestanden van die maand zijn ingelezen.':'Voorbeeld op basis van de voorbeeldgegevens.')+'</p></div>'+
+    '<div class="card"><div class="head"><h3>Welke maanden zijn gecontroleerd?</h3></div><div class="mgrid">'+ms.map(mk=>{const ok=!!M[mk],before=mk<first;return'<span class="mcell '+(ok?'ok':before?'pre':'miss')+'" title="'+esc(mkLabel(mk))+(ok?': gecontroleerd':before?': voor de start':': ontbreekt')+'"><b>'+['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][+mk.slice(5,7)-1]+'</b><span>'+(ok?'✓':before?'·':'ontbreekt')+'</span></span>'}).join('')+'</div><p class="small muted">'+(real?'Bijgehouden in de kluis. Een maand telt als gecontroleerd zodra de bestanden van die maand zijn ingelezen.':'Voorbeeld op basis van de voorbeeldgegevens.')+'</p></div>'+
     '<div class="tiles">'+'<div class="tile"><b>'+nf(stats.inzages||0)+'</b><span>inzages, allemaal gecontroleerd</span></div><div class="tile hoog"><b>'+hoog.length+'</b><span>hoog risico, nog te bekijken</span></div><div class="tile"><b>'+open.length+'</b><span>nog te bekijken</span></div><div class="tile"><b>'+fol.length+'</b><span>nog af te handelen</span></div></div>';
 }
 function ovGo(g){if(g.startsWith('sig-')){filter={'sig-open':'open','sig-vervolg':'vervolg','sig-vorig':'vorig'}[g];soort='';zoekQ='';const zi=$('#zoekInp');if(zi)zi.value='';empFilter=null;viewMode='signaal';sortBy='score';
@@ -2698,7 +2699,7 @@ async function approveRecipe(rc,door){
     activeSource={type:'recept',naam:rc.naam||'Recept',door,doorId:myId||null,at:Date.now(),recept:rc};
     log('Koppeling goedgekeurd',(rc.naam||'Koppeling')+' door '+door);
     feedItem('ok','Goedgekeurd en in gebruik','De koppeling "'+(rc.naam||'')+'" is bewaard. Een volgende bron met dezelfde opbouw wordt vanzelf gekoppeld.');
-    $('#dataNote').textContent='Bron gekoppeld: '+(rc.naam||'koppeling')+', '+nf(meta.inzages.rows)+' inzages.';
+    $('#dataNote').textContent='Eigen bestanden ingelezen: '+nf(meta.inzages.rows)+' inzages.';
     await runChecks();
     if(pocHandoff&&org&&org.poc){pocHandoff=false;$('#pocBack').hidden=true;const r=(asst.final&&asst.final.rc===rc&&asst.final.r)||await call('dry',{recept:rc}).catch(()=>null);
       if(r){pocLinked={naam:rc.naam||'Koppeling',door,r};org.poc.kwaliteit={fouten:0,via:rc.naam||'koppeling',poorten:r.poorten.map(g=>({naam:g.naam,ok:g.ok,waarde:g.waarde,norm:g.norm})),at:Date.now()};saveOrgs()}
@@ -2712,7 +2713,7 @@ async function approveRecipe(rc,door){
 cspProbe().then(ok=>{const p=document.getElementById('localPill');if(p&&ok)p.textContent='Gegevens blijven hier'});
 const SITE=/\/app\/?(index\.html)?$/.test(location.pathname)?location.pathname.replace(/app\/?(index\.html)?$/,''):'https://koppe00.github.io/Accessguard/';
 document.querySelectorAll('[data-site]').forEach(a=>a.href=SITE);
-const PRICING={perOrg:99,vat:0.21,currency:'EUR',label:'per organisatie per maand'};
+const PRICING={perOrg:299,vat:0.21,currency:'EUR',label:'per organisatie per maand'};
 const PROVIDERS=[{id:'entra',label:'Microsoft Entra ID'},{id:'google',label:'Google Workspace'},{id:'okta',label:'Okta'},{id:'oidc',label:'een andere inlogdienst (SAML of OpenID Connect)'}];
 const IT_STEPS={
   entra:['Log in op het Entra-beheercentrum met een beheerdersaccount.','Open de link uit deze mail en geef toestemming voor de app AccessGuard (beheerderstoestemming). De app vraagt alleen om aanmelden en het basisprofiel: naam en e-mailadres.','Ga naar Bedrijfstoepassingen, kies AccessGuard en zet "Toewijzing vereist" aan. Wijs de app toe aan de gebruikers hieronder, of aan een groep.'],
@@ -2894,7 +2895,7 @@ function renderOnboarding(){
       '<p class="small muted">Tot er een echte bron is gekoppeld, zie je voorbeeldgegevens.</p>';
   }
   const nav='<div class="row ob-nav">'+(ob.step>0&&s.id!=='done'?'<button class="btn" type="button" data-act="obback">Vorige</button>':'')+
-    (s.id==='done'?'<button class="btn primary" type="button" data-act="obfinish"'+(org.plan==='proef'?' data-to="poc">Start de proefperiode':'>Koppel je eerste bron')+'</button><button class="btn" type="button" data-act="obfinish" data-to="signalen">Eerst rondkijken met voorbeeldgegevens</button>':'<button class="btn primary" type="button" data-act="obnext">'+(s.id==='pay'?(org.plan==='proef'?'Start de proefperiode':'Afronden'):'Volgende')+'</button>')+
+    (s.id==='done'?'<button class="btn primary" type="button" data-act="obfinish"'+(org.plan==='proef'?' data-to="poc">Start de proefperiode':'>Eerste bestanden inlezen')+'</button><button class="btn" type="button" data-act="obfinish" data-to="signalen">Eerst rondkijken met voorbeeldgegevens</button>':'<button class="btn primary" type="button" data-act="obnext">'+(s.id==='pay'?(org.plan==='proef'?'Start de proefperiode':'Afronden'):'Volgende')+'</button>')+
     '<span class="err" id="obErr" role="status">'+esc(gate.err||'')+'</span></div>';
   return'<div class="obwrap"><aside class="obside"><div class="glogo">AccessGuard</div><p class="small muted">Inrichting voor '+esc(org.name||org.domain)+'</p><ol class="obsteps">'+
     OB_STEPS.map((x,i)=>'<li class="'+(i<ob.step?'done':i===ob.step?'cur':'')+'"><span class="n">'+(i+1)+'</span><span><b>'+esc(x.titel)+'</b>'+(x.wie?'<span class="muted small">'+esc(x.wie)+'</span>':'')+'</span></li>').join('')+
@@ -2963,11 +2964,11 @@ function renderBilling(){
 }
 function renderSetup(){
   if(!org)return;normalizeOrg(org);const it=org.it;
-  const items=[['Organisatie',!!org.name,org.name||'Nog geen naam'],['Inloggen met werkaccount',it.status==='klaar'||it.status==='nvt',itStatusText(it)],['Wachtwoordzin',org.keySet,org.keySet?'Ingesteld':'Nog niet ingesteld'],['Eerste bron gekoppeld',activeSource.type==='recept',activeSource.type==='recept'?activeSource.naam:'Nog niet gekoppeld'],org.plan==='proef'?['Abonnement',false,'Proefperiode tot '+fmtD(trialEnd(org))]:['Abonnement',!!org.billing.paid,org.billing.paid?'Betaald':'Nog niet betaald']];
+  const items=[['Organisatie',!!org.name,org.name||'Nog geen naam'],['Inloggen met werkaccount',it.status==='klaar'||it.status==='nvt',itStatusText(it)],['Wachtwoordzin',org.keySet,org.keySet?'Ingesteld':'Nog niet ingesteld'],['Eerste bestanden ingelezen',activeSource.type==='recept',activeSource.type==='recept'?activeSource.naam:'Nog niet'],org.plan==='proef'?['Abonnement',false,'Proefperiode tot '+fmtD(trialEnd(org))]:['Abonnement',!!org.billing.paid,org.billing.paid?'Betaald':'Nog niet betaald']];
   const done=items.filter(x=>x[1]).length;
   $('#setupBox').innerHTML='<div class="card"><div class="head"><h3>Voortgang</h3><span class="tag">'+done+' van '+items.length+' klaar</span></div><div class="bar" style="height:6px"><i style="width:'+Math.round(100*done/items.length)+'%;background:var(--ok)"></i></div>'+
     '<ul class="checks">'+items.map(([t,ok,w])=>'<li><span class="res '+(ok?'ok':'wait')+'">'+(ok?'klaar':'open')+'</span><span><b>'+esc(t)+'</b><span class="why">'+esc(w)+'</span></span></li>').join('')+'</ul>'+
-    (activeSource.type!=='recept'?'<button class="btn primary" data-goto="assistent">Koppel je eerste bron</button>':'')+'</div>'+
+    (activeSource.type!=='recept'?'<button class="btn primary" data-goto="assistent" style="align-self:flex-start">Eerste bestanden inlezen</button>':'')+'</div>'+
     '<div class="card"><h3>Inloggen met werkaccount</h3>'+itPanel(false)+'</div>'+
     '<div class="card"><h3>Bronnen koppelen</h3>'+sourcesGuide()+'</div>';
 }
@@ -3337,7 +3338,7 @@ function renderPoc(){
   const trial=org.plan==='proef',C=pocCriteria(),okN=C.filter(c=>c.s==='ok').length;
   let h='';
   if(trial)h+='<div class="card"><div class="head"><h3>Proefperiode</h3><span class="tag">dag '+trialDay(org)+' van '+POC_DAYS+' · tot '+fmtD(trialEnd(org))+'</span></div>'+
-    '<div class="bar" style="height:6px"><i style="width:'+Math.round(100*okN/C.length)+'%;background:var(--ok)"></i></div>'+
+    '<p class="small muted" style="margin:6px 0 4px">'+okN+' van '+C.length+' criteria gehaald</p><div class="bar" style="height:6px" role="progressbar" aria-valuemin="0" aria-valuemax="'+C.length+'" aria-valuenow="'+okN+'" aria-label="Criteria gehaald"><i style="width:'+Math.round(100*okN/C.length)+'%;background:var(--ok)"></i></div>'+
     (()=>{const GO=['pocStap2','pocStap2','pocStap2','pocStap2','pocStap3','pocStap4','pocStap4'],nx=C.findIndex(c=>c.s!=='ok');
       return(nx>=0?'<div class="nextstep card" style="margin:10px 0"><span class="eyebrow small">Volgende stap</span><b>'+esc(C[nx].t)+'</b><span class="small">'+esc(C[nx].w)+'</span><div class="row">'+(nx===0&&!pocVal?'<label class="btn primary" for="pocFiles" style="cursor:pointer">Bestanden kiezen</label>':'<button class="btn primary" type="button" data-pocgo="'+GO[nx]+'">Ga naar deze stap</button>')+'</div></div>':'')+
       '<ul class="checks">'+C.map((c,i)=>'<li><span class="res '+(c.s==='ok'?'ok':'wait')+'">'+LBL[c.s]+'</span><span><b>'+esc(c.t)+'</b><span class="why">'+esc(c.w)+'</span></span>'+(c.s!=='ok'?'<button class="linkbtn small" type="button" data-pocgo="'+GO[i]+'">Naar stap</button>':'')+'</li>').join('')+'</ul>'})()+
