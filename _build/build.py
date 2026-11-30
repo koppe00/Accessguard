@@ -1,7 +1,7 @@
 import os, json, html, shutil
 BASE = "https://koppe00.github.io/Accessguard/"   # later: https://klinq.nl/
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-UPDATED = "2026-11-21"
+UPDATED = "2026-11-30"
 E = html.escape
 LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="9" width="17" height="14" rx="7" fill="none" stroke="currentColor" stroke-width="3" opacity=".55"/><rect x="12.5" y="9" width="17" height="14" rx="7" fill="none" stroke="var(--accent)" stroke-width="3"/></svg>'
 NAV = [("hoe-het-werkt/","Hoe het werkt"),("veiligheid/","Veiligheid"),("aanleveren/","Aanleveren"),("prijs/","Prijs"),("kennisbank/","Kennisbank")]
@@ -82,12 +82,12 @@ LOGSTREAM = '''<figure class="log" aria-label="Voorbeeld: een deel van de inzage
 <li><span class="t"><span class="d">14-10 </span>09:47</span><span>M·3fd880</span><span class="p">P·0b6e5a…</span><span class="why">noodtoegang, reden ✓</span></li>
 <li><span class="t"><span class="d">14-10 </span>09:52</span><span>M·19be0d</span><span class="p">P·5aa214…</span><span class="why">zorgtraject ✓</span></li>
 </ol>
-<div class="foot"><span>M· = medewerker, P· = patiënt, als code</span><span>1 signaal → een mens beoordeelt</span></div>
+<div class="foot"><span>M· = medewerker, P· = patiënt of cliënt, als code</span><span>1 signaal → een mens beoordeelt</span></div>
 </figure>'''
 
 # ---------------- HOME ----------------
 fq, fqld = faq([
- ("Gaan patiëntgegevens naar Klinq?", "Nee. AccessGuard verwerkt alles op de computer van de gebruiker. Gegevens van patiënten en medewerkers gaan niet naar ons. Je kunt dat zelf testen: de controles werken ook zonder internetverbinding."),
+ ("Gaan gegevens van patiënten of cliënten naar Klinq?", "Nee. AccessGuard verwerkt alles op de computer van de gebruiker. Gegevens van patiënten, cliënten en medewerkers gaan niet naar ons. Je kunt dat zelf testen: de controles werken ook zonder internetverbinding."),
  ("Welke systemen worden ondersteund?", "AccessGuard werkt met exportbestanden uit het EPD of ECD en het personeelssysteem. Bestanden volgens onze <a href=\"aanleveren/\">aanleverspecificatie</a> werken direct. Wijken de kolommen af, dan maakt de assistent een koppeling. Die ziet alleen de opbouw van de bestanden, geen namen of nummers."),
  ("Beslist AccessGuard of een medewerker iets fout deed?", "Nee. AccessGuard maakt signalen. Een mens beoordeelt elk signaal en legt het oordeel vast, met een toelichting. Dat past bij de AVG (artikel 22)."),
  ("Wat kost het?", "€ 299 per maand per organisatie, exclusief btw, ongeacht het aantal gebruikers. De eerste 30 dagen zijn gratis."),
@@ -108,7 +108,7 @@ page("", "Klinq · Toezicht op dossierinzage voor de zorg met AccessGuard",
 
 <section style="padding-top:0"><div class="wrap"><div class="facts">
 <div><b>100%</b><span>van de inzages gecontroleerd, elke maand</span></div>
-<div><b>0</b><span>patiëntgegevens naar de leverancier</span></div>
+<div><b>0</b><span>patiënt- of cliëntgegevens naar de leverancier</span></div>
 <div><b>12</b><span>controles op inzage en toegangsrechten</span></div>
 <div><b>€ 299</b><span>per maand, voor de hele organisatie</span></div>
 </div></div></section>
@@ -118,7 +118,7 @@ page("", "Klinq · Toezicht op dossierinzage voor de zorg met AccessGuard",
 <div class="grid3">
 <div class="card"><span class="num">01</span><h3>Te veel inzages</h3><p>Een ziekenhuis heeft al snel tienduizenden inzages per maand. Met de hand controleer je daar een fractie van.</p></div>
 <div class="card"><span class="num">02</span><h3>Toezichthouder kijkt mee</h3><p>De Autoriteit Persoonsgegevens beboette het HagaZiekenhuis in 2019 onder meer omdat de logging niet regelmatig werd gecontroleerd. OLVG kreeg in 2021 een boete omdat de controle op wie welk dossier bekeek tekortschoot.</p></div>
-<div class="card"><span class="num">03</span><h3>Patiënten vragen ernaar</h3><p>Sinds 2020 hebben patiënten recht op een overzicht van wie hun dossier heeft ingezien (Wabvpz). Dan wil je zelf al weten wat erin staat.</p></div>
+<div class="card"><span class="num">03</span><h3>Patiënten en cliënten vragen ernaar</h3><p>Sinds 2020 hebben patiënten en cliënten recht op een overzicht van wie hun dossier heeft ingezien (Wabvpz). Dan wil je zelf al weten wat erin staat.</p></div>
 </div>
 <p class="note" style="margin-top:20px">Bronnen: <a href="kennisbank/nen-7513-logging-controleren/">Kennisbank: logging controleren</a></p>
 </div></section>
@@ -164,7 +164,7 @@ page("", "Klinq · Toezicht op dossierinzage voor de zorg met AccessGuard",
 CHECKS = [
  ("R1","Geen zorgcontact","Er was rond de inzage geen afspraak, opname of traject op de afdeling van de medewerker."),
  ("R2","Eigen dossier","Een medewerker opent zijn eigen dossier met zijn werkaccount."),
- ("R3","Dossier van een collega","De patiënt werkt zelf ook in de organisatie, en er was geen zorgcontact."),
+ ("R3","Dossier van een collega","De patiënt of cliënt werkt zelf ook in de organisatie, en er was geen zorgcontact."),
  ("R4","Mogelijk familie","Dezelfde achternaam en postcode als de medewerker, zonder zorgcontact."),
  ("R5","Noodtoegang zonder goede reden","Break-the-glass gebruikt, maar geen of een nietszeggende reden."),
  ("R5b","Noodtoegang met reden","Om af en toe na te lopen of de reden klopt."),
@@ -185,7 +185,7 @@ page("hoe-het-werkt/", "Hoe AccessGuard dossierinzage controleert · Klinq",
 <ol class="steps">
 <li><h3>Gegevens klaarzetten</h3><p>Inzagelog, zorgcontacten, medewerkers en (aanbevolen) rechten, zoals het bronsysteem ze exporteert. Eén maand is genoeg. Zie <a href="../aanleveren/">Aanleveren</a>.</p></li>
 <li><h3>Kwaliteit controleren</h3><p>Voordat er signalen komen, toetst AccessGuard de bestanden: zijn inzages aan medewerkers te koppelen, is er bij de meeste inzages een zorgcontact, blijft het aantal signalen beperkt?</p></li>
-<li><h3>Signalen beoordelen</h3><p>Per signaal een oordeel (terecht, onterecht, nader onderzoek) met verplichte toelichting. Vervolg zoals melding aan de FG en datalekafweging wordt vastgelegd.</p></li>
+<li><h3>Signalen beoordelen</h3><p>Per signaal een oordeel (in orde, niet in orde, nog uitzoeken) met toelichting. Vergelijkbare signalen met laag of middel risico handel je als groep af, met één motivatie. Vervolg zoals melding aan de FG en datalekafweging wordt vastgelegd.</p></li>
 </ol></div></section>
 <section class="band"><div class="wrap">
 <div class="sec-head"><span class="eyebrow">De controles</span><h2>Twaalf vaste controles, in gewone taal uitgelegd</h2><p class="lead">Elke controle kun je aan- of uitzetten. Afwijkingen van de standaard komen in het logboek en in het rapport.</p></div>
@@ -193,7 +193,7 @@ page("hoe-het-werkt/", "Hoe AccessGuard dossierinzage controleert · Klinq",
 </div></section>
 <section><div class="wrap grid2">
 <div class="stack"><span class="eyebrow">Signalen beoordelen</span><h2>Een mens beslist, AccessGuard ordent</h2>
-<ul class="checks"><li>Signalen krijgen een risicoscore, zodat je begint bij wat het meest telt.</li><li>Bekijk per signaal of per medewerker. Groepsoordelen kunnen, met toelichting.</li><li>Namen zijn standaard verborgen. Tonen vraagt een reden en wordt gelogd.</li><li>Een vast rapport voor FG en bestuur: reikwijdte, uitkomsten, afgeweken instellingen.</li></ul></div>
+<ul class="checks"><li>Signalen krijgen een risicoscore, zodat je begint bij wat het meest telt.</li><li>Bekijk per signaal of per medewerker. Verklaart één reden een hele groep van dezelfde soort en afdeling, leg dan in één keer <i>In orde</i> vast met één motivatie. Elk signaal krijgt een eigen regel in de vastlegging, en je kunt het ongedaan maken. <a href="../kennisbank/signalen-in-groep-beoordelen/">Waarom dat mag, en waar de grens ligt</a>.</li><li>Hoog risico, eigen dossier, collega, familie, afgeschermde dossiers en inzage na uit dienst staan nooit in een groep. <i>Niet in orde</i> geef je altijd per medewerker, nooit voor een groep mensen tegelijk.</li><li>De woorden passen bij je sector: patiënt in het ziekenhuis, cliënt in VVT en ggz. Dat kies je bij het inrichten.</li><li>Namen zijn standaard verborgen. Tonen vraagt een reden en wordt gelogd.</li><li>Een vast rapport voor FG en bestuur: reikwijdte, uitkomsten, afgeweken instellingen.</li></ul></div>
 <div class="stack"><span class="eyebrow">Nieuwe bron koppelen</span><h2>Een assistent die geen gegevens ziet</h2>
 <p class="lead">Wijkt een export af van de standaard? De assistent herkent kolommen en codes en stelt een koppeling voor. Hij krijgt alleen kolomnamen en een paar voorbeeldwaarden die eerst worden gemaskeerd. Functioneel beheer keurt de koppeling goed.</p></div>
 </div></section>
@@ -226,7 +226,7 @@ page("veiligheid/", "Veiligheid en privacy van AccessGuard · Klinq",
 </div></section>
 <section style="padding-top:0"><div class="wrap split">
 <div><h3>Wat Klinq wel heeft</h3><ul class="checks"><li>Naam en e-mailadres van gebruikers</li><li>Naam van de organisatie en factuurgegevens</li><li>De versleutelde kluis met oordelen, als jullie die online bewaren. Zonder jullie wachtwoordzin is die onleesbaar.</li></ul></div>
-<div><h3>Wat Klinq nooit heeft</h3><ul class="checks nope"><li>Inzagelog, zorgcontacten of personeelslijst</li><li>Namen of nummers van patiënten</li><li>Jullie wachtwoordzin</li><li>Betaalkaartgegevens (die gaan rechtstreeks naar de betaalprovider)</li></ul></div>
+<div><h3>Wat Klinq nooit heeft</h3><ul class="checks nope"><li>Inzagelog, zorgcontacten of personeelslijst</li><li>Namen of nummers van patiënten of cliënten</li><li>Jullie wachtwoordzin</li><li>Betaalkaartgegevens (die gaan rechtstreeks naar de betaalprovider)</li></ul></div>
 </div></section>
 <section class="band"><div class="wrap grid2">
 <div class="stack"><span class="eyebrow">De slotbout</span><h2>De browser zelf houdt de deur dicht</h2><p class="lead">De applicatie bevat een beveiligingsregel (Content Security Policy) die de browser verbiedt om verbindingen naar buiten te maken. Niet wij beloven het: de browser dwingt het af. De app test dit bij het starten en laat het zien. Een bewuste poging om toch iets te versturen wordt geblokkeerd en in het logboek gezet.</p></div>
@@ -384,6 +384,24 @@ ARTS = [
 <h2>Controle en inzageverzoek: twee verschillende dingen</h2>
 <p>Het inzageverzoek van de patiënt beantwoord je uit het bronsysteem, waar de logging ook bewaard wordt. Controle is het actief zoeken naar inzages zonder reden, over alle patiënten. AccessGuard doet dat tweede. Het bewaren van de logging en het beantwoorden van verzoeken blijven bij het EPD of ECD.</p>''',
  [("Dirkzwager: per 1 juli 2020 nieuwe rechten en verplichtingen rond het EPD","https://www.dirkzwager.nl/kennis/artikelen/per-1-juli-2020-nieuwe-rechten-en-verplichtingen-met-betrekking-tot-het-elektronisch-patientendossier"),("UMC Utrecht: aanvraagformulier inzage logging","https://www.umcutrecht.nl/en/aanvraagformulier-inzage-logging-medisch-dossier")]),
+ ("signalen-in-groep-beoordelen/","Signalen in één keer beoordelen: mag dat?","Meerdere signalen met één oordeel afhandelen scheelt veel werk. Wat zeggen wet en norm erover, en waar ligt de grens?",
+ '''<p>Wie elke maand honderden signalen beoordeelt, ziet al snel groepen die dezelfde verklaring hebben. Bijvoorbeeld een afdeling die volgens afspraak meekijkt bij een andere afdeling. Elk signaal los aanklikken kost dan veel tijd zonder dat het iets toevoegt. Mag je zo'n groep in één keer afhandelen?</p>
+<h2>Wat vastligt</h2>
+<ul><li>Het Besluit elektronische gegevensverwerking door zorgaanbieders verwijst naar NEN 7510 en NEN 7513. Daaruit volgt dat je logt en de logging regelmatig controleert.</li>
+<li>Wet en norm schrijven niet voor dat elk signaal apart wordt aangeklikt. Wel moet je kunnen aantonen dat je controleert en wat je hebt besloten. Dat is de verantwoordingsplicht uit de AVG (artikel 5, lid 2).</li>
+<li>In de zaak HagaZiekenhuis (2019) ging het om te weinig en te onregelmatig controleren, niet om de manier waarop een oordeel werd vastgelegd.</li></ul>
+<h2>Waar de grens ligt</h2>
+<p>Dit is een redelijke uitleg, geen uitspraak van een toezichthouder. Laat het vaststellen door jullie FG of ISO en neem het op in de controleprocedure.</p>
+<ul><li><b>In orde, als groep: verdedigbaar.</b> Mits de signalen van dezelfde soort en afdeling zijn, één motivatie ze allemaal verklaart en elk signaal een eigen regel in de vastlegging krijgt.</li>
+<li><b>Niet in orde of nog uitzoeken: per persoon.</b> Zo'n oordeel kan gevolgen hebben voor een medewerker. Dan hoort daar een eigen menselijke afweging bij, met hoor en wederhoor. Dat sluit aan bij de geest van artikel 22 van de AVG en bij goed werkgeverschap.</li>
+<li><b>Hoog risico altijd los.</b> Eigen dossier, dossier van een collega, mogelijk familie, afgeschermde dossiers (bijvoorbeeld een bekende persoon) en inzage na uit dienst vragen per geval aandacht.</li></ul>
+<h2>Hoe AccessGuard het doet</h2>
+<ol><li>AccessGuard stelt groepen voor van dezelfde controle en afdeling, met laag of middel risico.</li>
+<li>Je opent de groep, kijkt de signalen door en vult één motivatie in. Je bevestigt dat je ze hebt doorgenomen.</li>
+<li>In een groep kan alleen <i>In orde</i>. Per medewerker kun je ook <i>Niet in orde</i> of <i>Nog uitzoeken</i> geven, omdat het dan om één persoon gaat.</li>
+<li>Elk signaal krijgt de motivatie, de beoordelaar en het tijdstip. Je kunt de groep direct ongedaan maken, en een los oordeel later gaat voor.</li>
+<li>Het rapport laat zien hoeveel oordelen per signaal en hoeveel in een groep zijn gegeven.</li></ol>''',
+ [("Besluit elektronische gegevensverwerking door zorgaanbieders (Stb. 2017, 446)","https://zoek.officielebekendmakingen.nl/stb-2017-446.html"),("AVG, artikel 5 en 22 (EUR-Lex)","https://eur-lex.europa.eu/legal-content/NL/TXT/?uri=CELEX:32016R0679"),("Onderzoeksrapport AP HagaZiekenhuis","https://www.verzekeraars.nl/media/6302/hagaziekenhuis_onderzoeksrapport.pdf")]),
 ]
 lst = "".join(f'<a class="card" href="../kennisbank/{s}" style="text-decoration:none;color:inherit"><span class="num">Artikel</span><h3>{E(t)}</h3><p>{E(d)}</p><span class="more" style="color:var(--accent);font-weight:600;margin-top:auto">Lees verder →</span></a>' for s,t,d,_,_ in ARTS)
 page("kennisbank/", "Kennisbank: toezicht op dossierinzage en NEN 7513 · Klinq",

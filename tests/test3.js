@@ -31,8 +31,9 @@ obs('Weergave per medewerker',/Signalen/.test(txt('#sigHead')),$$('#sigBody tr.s
 const multi=$$('#sigBody tr.sig').find(r=>/([2-9]|\d\d) signalen/.test(r.cells[1].textContent)&&/nog bekijken/.test(r.cells[6].textContent));
 click(multi.cells[1]);await sleep(30);
 obs('Dossier medewerker',!$('#bulkBar').hidden,txt('#bulkCount')+' · chip: '+txt('#chips [data-clear-emp]'));
-submit($('#bulkBar'));obs('Groepsoordeel zonder toelichting',/verplicht/.test(txt('#bulkErr')),txt('#bulkErr'));
-$('#bulkN').value='Werklijst afdeling, verklaarbaar';change($('#bulkV'),'terecht');submit($('#bulkBar'));await sleep(30);
+change($('#bulkV'),'onderzoek');submit($('#bulkBar'));obs('Groepsoordeel zonder motivatie',/motivatie/.test(txt('#bulkErr')),txt('#bulkErr'));
+$('#bulkN').value='Werklijst afdeling, verklaarbaar';submit($('#bulkBar'));obs('Groepsoordeel zonder bevestiging',/doorgenomen/.test(txt('#bulkErr')),txt('#bulkErr'));
+change($('#bulkChk'),true);submit($('#bulkBar'));await sleep(30);
 obs('Groepsoordeel',/zijn bekeken/.test(txt('#bulkCount')),txt('#bulkCount'));
 click($('#chips [data-clear-emp]'));click($('#modeSig'));
 // instellingen

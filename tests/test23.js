@@ -1,0 +1,43 @@
+// Groepsafhandeling (alleen In orde, nooit hoog risico of gevoelige soorten) en woordkeus patiënt/cliënt per sector
+const H=require('./harness');const {sleep}=H;
+const obs=(stap,ok,wat)=>console.log((ok===true?'PASS':ok===false?'FAIL':'NOTE')+' | '+stap+' | '+(wat||''));
+(async()=>{
+const dom=H.setup(),w=dom.window,d=w.document,$=s=>d.querySelector(s),$$=s=>[...d.querySelectorAll(s)];
+const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+const change=(el,v)=>{if(el.type==='checkbox'||el.type==='radio')el.checked=v===undefined?true:v;else el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}))};
+const submit=f=>f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+const waitFor=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){try{if(f())return true}catch(_){}await sleep(50)}return false};
+const txt=s=>($(s)||{}).textContent||'';
+await sleep(300);click($('[data-act="demo"]'));await waitFor(()=>!$('#app').hidden&&w.eval('signals.length')>0,15000);await sleep(200);
+w.eval("clearTimeout(vaultTimer);vaultDirty=false;db=null");
+w.location.hash='signalen';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(80);
+const gs=w.eval('groepen().map(g=>({rule:g.rule,afd:g.afd,n:g.n}))');
+obs('Groepen aangeboden',gs.length>0&&!!$('#groepBox details.groepen'),gs.map(g=>g.rule+'/'+g.afd+':'+g.n).join(', '));
+obs('Geen hoog risico, gevoelige soort of afgeschermd dossier in groepen',w.eval("groepen().length&&signals.filter(s=>groepOk(s)).every(s=>s.sev!=='hoog'&&!['R2','R3','R4','R7'].includes(s.rule)&&!s.factors.some(f=>/fgeschermd/i.test(f)))"),'');
+const g=gs[0];click($('[data-grp="'+g.rule+'|'+g.afd+'"]'));await sleep(60);
+obs('Groep opent als filter',!!w.eval('grpFilter')&&w.eval('visible().every(s=>s.rule===grpFilter.rule&&(s.afdeling||"")===grpFilter.afd)')&&!!$('#chips [data-clear-grp]')&&!$('#bulkBar').hidden,txt('#bulkCount'));
+obs('In groep alleen In orde',[...$('#bulkV').options].filter(o=>!o.disabled).map(o=>o.value).join()==='terecht','');
+const ids=w.eval('bulkList("terecht").map(s=>s.id)');
+$('#bulkN').value='Afdeling kijkt volgens afspraak mee';change($('#bulkChk'),true);submit($('#bulkBar'));await sleep(60);
+const R=w.eval('reviews');
+obs('Groep vastgelegd met motivatie en vlag',ids.length===g.n&&ids.every(id=>R[id]&&R[id].v==='terecht'&&R[id].g&&R[id].g.k==='groep'&&R[id].n&&R[id].h.some(x=>x.a==='groep')),ids.length+' signalen');
+obs('Logboek',w.eval("logbook.some(l=>l.a==='Oordeel voor groep vastgelegd')"),'');
+const rep=w.eval('reportHtml()');obs('Rapport telt per signaal en in groep',/in een groep/.test(rep)&&new RegExp(ids.length+' in een groep').test(rep.replace(/\./g,'')),'');
+const csv=w.eval('signalsCsv()');if(csv)obs('CSV kolom beoordeling',/beoordeling/.test(csv.split('\n')[0])&&/in groep/.test(csv),'');
+click($('#bulkUndo'));await sleep(40);obs('Ongedaan maken',ids.every(id=>!(w.eval('reviews')[id]||{}).v),'');
+w.eval(`commitOordeel('${ids[0]}','terecht')`);$('#bulkN').value='Afdeling kijkt volgens afspraak mee';change($('#bulkChk'),true);submit($('#bulkBar'));await sleep(40);
+w.eval(`commitOordeel('${ids[1]}','onderzoek')`);obs('Los oordeel haalt groepsvlag weg',!w.eval('reviews')[ids[1]].g&&!!w.eval('reviews')[ids[2]].g,'');
+click($('#chips [data-clear-grp]'));await sleep(30);obs('Groep sluiten',!w.eval('grpFilter')&&$('#bulkBar').hidden,'');
+// sector
+obs('Ziekenhuis: patiënt',/Patiënt/.test(txt('#sigHead'))&&w.eval('sectorNu()')==='ziekenhuis','');
+w.location.hash='inrichting';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(60);
+change($('input[name=setSector][value=vvt]'));await sleep(60);
+w.location.hash='signalen';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(80);
+obs('VVT: cliënt op scherm',!/patiënt/i.test(d.body.textContent)&&/Cliënt/.test(txt('#sigHead')),'');
+obs('VVT: cliënt in rapport en export',!/patiënt/i.test(w.eval('sw(reportHtml())'))&&w.eval("sw('Patiëntnummers en patiënten')")==='Cliëntnummers en cliënten','');
+obs('Sector bewaard en gelogd',w.eval('org.sector')==='vvt'&&w.eval("logbook.some(l=>l.a==='Soort organisatie gewijzigd')"),'');
+w.location.hash='inrichting';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(60);
+change($('input[name=setSector][value=ziekenhuis]'));await sleep(60);
+w.location.hash='signalen';w.dispatchEvent(new w.HashChangeEvent('hashchange'));await sleep(80);
+obs('Terug naar ziekenhuis',/Patiënt/.test(txt('#sigHead'))&&!/Cliënt/.test(txt('#sigHead')),'');
+process.exit(0)})().catch(e=>{console.log('FAIL | crash | '+e.stack);process.exit(1)});

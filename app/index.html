@@ -203,6 +203,15 @@ ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .whochip{display:inline-block;font:500 11.5px var(--f-body);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--laag) 12%,transparent);color:var(--laag);white-space:nowrap}
 fieldset.prep{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0;display:flex;flex-direction:column;gap:6px}
 fieldset.prep legend{padding:0 4px}
+details.groepen{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;background:var(--surface)}
+details.groepen summary{cursor:pointer}
+details.groepen>p{margin:8px 0}
+.grplist{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:6px}
+.grplist li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.grplist li>span{min-width:0}
+fieldset.sectorkeus{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0 0;display:flex;flex-direction:column;gap:6px}
+fieldset.sectorkeus legend{padding:0 4px}
+fieldset.sectorkeus label{display:flex;gap:6px;align-items:baseline}
 .rolegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
 .rolecard{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 .rolecard b{font:600 15px var(--f-display)}
@@ -488,12 +497,14 @@ button.tile.tbtn{text-align:left;font:inherit;color:inherit;cursor:pointer}butto
       <button class="btn" type="button" id="namesCancel">Annuleer</button>
       <span class="err" id="namesErr" role="status"></span>
     </form>
+    <div id="groepBox"></div>
     <form novalidate class="namesform" id="bulkBar" hidden>
-      <span class="small"><b id="bulkCount"></b>. Geef ze in één keer hetzelfde oordeel, bijvoorbeeld bij een testaccount of één situatie die alles verklaart.</span>
+      <span class="small" id="bulkCount"></span>
       <label class="small" for="bulkV">Oordeel</label>
       <select id="bulkV" class="oordeel"><option value="terecht">In orde</option><option value="onterecht">Niet in orde</option><option value="onderzoek">Nog uitzoeken</option></select>
-      <label class="small" for="bulkN">Toelichting</label>
-      <input id="bulkN" class="inp" style="width:260px" placeholder="Verplicht, geldt voor alle signalen">
+      <label class="small" for="bulkN">Motivatie</label>
+      <input id="bulkN" class="inp" style="width:280px" placeholder="Verplicht: waarom is dit verklaarbaar?">
+      <label class="row small" style="gap:6px" for="bulkChk"><input type="checkbox" id="bulkChk">Ik heb deze signalen doorgenomen</label>
       <button class="btn primary" type="submit" id="bulkApply">Toepassen</button>
       <span class="err" id="bulkErr" role="status"></span>
     </form>
@@ -1619,7 +1630,28 @@ self.onmessage=async e=>{
 <script>
 const DAY=864e5;
 const P_=x=>String(x).replace('.',',');
-const APP_VERSIE='2026.11.30';
+const APP_VERSIE='2026.11.30b';
+/* Woordkeus per sector: ziekenhuis = patiënt, VVT en GGZ = cliënt. Eén vertaalpunt voor scherm, export en klembord. */
+const SECTOREN=[['ziekenhuis','Ziekenhuis','patiënten'],['vvt','VVT (verpleeg-, verzorgingshuizen en thuiszorg)','cliënten'],['ggz','GGZ','cliënten']];
+function sectorNu(){try{return(org&&org.sector)||'ziekenhuis'}catch(_){return'ziekenhuis'}}
+function sw(t){if(typeof t!=='string'||sectorNu()==='ziekenhuis')return t;return t.replace(/([Pp])atiënt/g,(m,p)=>(p==='P'?'C':'c')+'liënt')}
+const SW_ORIG=new WeakMap(),SW_ATTR=['placeholder','title','aria-label','alt'];
+function swText(n){if(n.data.indexOf('atiënt')<0)return;SW_ORIG.set(n,n.data);n.data=sw(n.data)}
+function swNode(root){if(sectorNu()==='ziekenhuis'||!root)return;
+  if(root.nodeType===3){swText(root);return}
+  if(root.nodeType!==1)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))swText(n);
+  const els=root.querySelectorAll?[root,...root.querySelectorAll('[placeholder],[title],[aria-label],[alt]')]:[root];
+  els.forEach(el=>{SW_ATTR.forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v&&v.indexOf('atiënt')>=0){const o=SW_ORIG.get(el)||{};o[a]=v;SW_ORIG.set(el,o);el.setAttribute(a,sw(v))}})})}
+function swRestore(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const o=SW_ORIG.get(n);if(o!=null)n.data=o}
+  document.body.querySelectorAll('[placeholder],[title],[aria-label],[alt]').forEach(el=>{const o=SW_ORIG.get(el);if(o&&typeof o==='object')for(const a in o)el.setAttribute(a,o[a])})}
+const DOC_TITLE=document.title;
+function sectorPass(){try{if(sectorNu()==='ziekenhuis')swRestore();else swNode(document.body);document.title=sw(DOC_TITLE)}catch(_){}}
+try{new MutationObserver(ms=>{if(sectorNu()==='ziekenhuis')return;for(const m of ms)m.addedNodes.forEach(swNode)}).observe(document.documentElement,{childList:true,subtree:true})}catch(_){}
+try{if(navigator.clipboard&&navigator.clipboard.writeText){const o=navigator.clipboard.writeText.bind(navigator.clipboard);navigator.clipboard.writeText=t=>o(sw(t))}}catch(_){}
+function sectorKeuze(id){return'<fieldset class="sectorkeus"><legend class="small">Soort zorgorganisatie</legend>'+SECTOREN.map(([v,l,w])=>'<label class="small"><input type="radio" name="'+id+'" value="'+v+'"'+(sectorNu()===v?' checked':'')+'> '+l+' <span class="muted">(spreekt van '+w+')</span></label>').join('')+'</fieldset>'}
+function zetSector(v){if(!org||!SECTOREN.some(x=>x[0]===v)||org.sector===v)return;org.sector=v;saveOrgs();log('Soort organisatie gewijzigd',v);
+  sectorPass();try{if(typeof renderAll==='function'&&typeof signals!=='undefined'&&signals.length)renderAll();renderOverzicht()}catch(_){}}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtD=t=>{if(t==null||isNaN(t))return'—';return new Date(t).toLocaleDateString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'})};
@@ -1915,12 +1947,13 @@ async function vaultRestore(obj){
   return Object.keys(r).length;
 }
 async function saveFile(name,text,type){
+  text=sw(text);
   try{const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(d){try{await d.save({filename:name,data:new Blob([text],{type})})}catch(e){if(e&&e.code==='rejected_extension'){await d.save({filename:name+'.txt',data:new Blob([text],{type:'text/plain'})});return'ok-txt'}throw e}return'ok'}}catch(e){if(e&&e.code==='declined')return'declined';if(e&&e.code&&!/unavailable|not_granted|capability/.test(e.code))return'fout'}
   try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return'ok'}catch(_){return'fout'}
 }
 async function vaultExport(){
   const m=$('#vaultFileMsg');if(!aesKey){m.textContent='Stel eerst de wachtwoordzin in.';return}
-  const rec=await encryptReviews();const full=Object.assign({},rec,{ct:rec.ct+(rec._rest||[]).join(''),delen:1,soort:'accessguard-kluis',org:org&&org.naam||''});delete full._rest;
+  const rec=await encryptReviews();const full=Object.assign({},rec,{ct:rec.ct+(rec._rest||[]).join(''),delen:1,soort:'accessguard-kluis',org:org&&(org.name||org.naam)||''});delete full._rest;
   const r=await saveFile('accessguard-kluis-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(full),'application/json');
   m.textContent=r==='ok'?'Kluisbestand aangeboden om op te slaan. Het is versleuteld: zonder de wachtwoordzin is het niet te lezen.':r==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet in deze weergave.';
   if(r==='ok'){log('Kluisbestand opgeslagen','versleuteld, '+nf(Math.round(full.ct.length*3/4))+' bytes');localDirty=false;savedSig=workSig();renderSaveWarn();if(currentView==='overzicht')renderOverzicht()}
@@ -1955,7 +1988,7 @@ function reportHtml(pk){
   const per=mks.map(mk=>({mk,s:monthStats(M[mk]||{})})),T=per.reduce((a,x)=>{for(const k of ['inz','sig','hoog','bek','ok','nok','uitz','ap','dl','af'])a[k]+=x.s[k];for(const [r,v] of Object.entries(x.s.rules)){const R=a.rules[r]=a.rules[r]||{n:0,t:0,on:0,z:0,o:0};for(const k in v)R[k]+=v[k]}return a},{inz:0,sig:0,hoog:0,bek:0,ok:0,nok:0,uitz:0,ap:0,dl:0,af:0,rules:{}});
   const pc=(a,b)=>b?Math.round(100*a/b)+'%':'—',E=esc,N=nf;
   const inP=s=>!P.mks||P.mks.includes(s.vorig?s.mk:mkOf(s.first!=null?s.first:s.last)),openP=d.open.filter(inP),byP={};
-  signals.filter(inP).forEach(s=>{const r=reviews[s.id];if(r&&r.v)byP[r.by||'lokaal']=(byP[r.by||'lokaal']||0)+1});
+  let nInd=0,nGrp=0;signals.filter(inP).forEach(s=>{const r=reviews[s.id];if(r&&r.v){byP[r.by||'lokaal']=(byP[r.by||'lokaal']||0)+1;if(r.g)nGrp++;else nInd++}});
   const kvH=o=>'<table class="kv">'+Object.entries(o).map(([k,v])=>'<tr><th>'+E(k)+'</th><td>'+E(v)+'</td></tr>').join('')+'</table>';
   const tr=trendRows();
   const ux=uitz.filter(x=>!mks.length||(x.tot>=mks[0]+'-01'&&(!x.van||x.van<=mks[mks.length-1]+'-31')));
@@ -1966,7 +1999,7 @@ function reportHtml(pk){
   '.kv th{width:38%;font-weight:500;color:#3c4757}.tiles{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tile{border:1px solid #cfd6df;border-radius:6px;padding:8px 10px;min-width:30mm}.tile b{display:block;font-size:15pt}.tile span{font-size:9pt;color:#5a6676}'+
   '.note{font-size:9pt;color:#5a6676}.pr{margin:12px 0}@media print{.pr{display:none}body{margin:0;max-width:none}h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}</style></head><body>'+
   '<p class="pr"><button onclick="print()">Afdrukken of opslaan als PDF</button></p>'+
-  '<h1>Rapport controle dossierinzage en toegangsrechten</h1><p class="meta">'+E(org&&org.naam||'Organisatie')+' · periode '+E(periodeTxt)+' · gemaakt op '+E(now.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}))+' door '+E(session&&session.name||reviewerName(myId))+' · controlecode '+E(fp)+'</p>'+
+  '<h1>Rapport controle dossierinzage en toegangsrechten</h1><p class="meta">'+E(org&&(org.name||org.naam)||'Organisatie')+' · periode '+E(periodeTxt)+' · gemaakt op '+E(now.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}))+' door '+E(session&&session.name||reviewerName(myId))+' · controlecode '+E(fp)+'</p>'+
   '<h2>Samenvatting</h2><div class="tiles"><div class="tile"><b>'+N(T.inz)+'</b><span>inzages gecontroleerd, allemaal</span></div><div class="tile"><b>'+N(T.sig)+'</b><span>signalen</span></div><div class="tile"><b>'+pc(T.bek,T.sig)+'</b><span>beoordeeld</span></div><div class="tile"><b>'+N(T.nok)+'</b><span>niet in orde</span></div><div class="tile"><b>'+N(T.ap)+'</b><span>gemeld bij de AP</span></div></div>'+
   '<p>In deze periode zijn alle '+N(T.inz)+' inzages in het dossier naast de zorgcontacten en de rechten gelegd, niet alleen een steekproef. Daaruit kwamen '+N(T.sig)+' signalen, waarvan '+N(T.hoog)+' met een hoog risico. '+N(T.bek)+' signalen zijn beoordeeld: '+N(T.ok)+' in orde, '+N(T.nok)+' niet in orde en '+N(T.uitz)+' nog uit te zoeken. '+N(T.sig-T.bek)+' signalen staan nog open.</p>'+
   (per.length>1?'<h2>Per maand</h2><table><thead><tr><th>Maand</th><th class="n">Inzages</th><th class="n">Signalen</th><th class="n">Hoog</th><th class="n">Beoordeeld</th><th class="n">Niet in orde</th><th class="n">Gemeld bij de AP</th></tr></thead><tbody>'+per.map(x=>'<tr><td>'+E(mkLabel(x.mk))+'</td><td class="n">'+N(x.s.inz)+'</td><td class="n">'+N(x.s.sig)+'</td><td class="n">'+N(x.s.hoog)+'</td><td class="n">'+pc(x.s.bek,x.s.sig)+'</td><td class="n">'+N(x.s.nok)+'</td><td class="n">'+N(x.s.ap)+'</td></tr>').join('')+'</tbody></table>':'')+
@@ -1977,6 +2010,7 @@ function reportHtml(pk){
   '<h2>Wat is wel en niet gecontroleerd</h2>'+kvH(d.scope)+
   (ux.length?'<h2>Uitzonderingen in deze periode</h2><table><thead><tr><th>Medewerker</th><th>Regel</th><th>Tot</th><th>Reden</th><th>Vastgelegd door</th></tr></thead><tbody>'+ux.map(x=>'<tr><td>'+E(empPseudo(x.gebruiker))+'</td><td>'+E(x.regel==='alle'?'alle regels':x.regel)+'</td><td>'+E(fmtD(Date.parse(x.tot)))+'</td><td>'+E(x.reden)+'</td><td>'+E(reviewerName(x.by))+'</td></tr>').join('')+'</tbody></table>':'')+
   '<h2>Wie heeft beoordeeld</h2>'+kvH(Object.keys(byP).length?Object.fromEntries(Object.entries(byP).map(([k,v])=>[reviewerName(k),v+' oordelen'])):{'Nog niemand':'—'})+
+  (nInd+nGrp?'<p>'+N(nInd)+' oordelen zijn per signaal gegeven, '+N(nGrp)+' in een groep: één motivatie voor meerdere vergelijkbare signalen van dezelfde soort en afdeling of van één medewerker. Signalen met hoog risico, eigen dossier, collega, familie, afgeschermde dossiers en inzage na uit dienst worden altijd los beoordeeld. Elk oordeel staat met beoordelaar, datum en motivatie in de vastlegging.</p>':'')+
   '<h2>Nog te bekijken, hoogste risico eerst</h2>'+(openP.length?'<table><thead><tr><th>Wat valt op</th><th>Medewerker</th><th class="n">Score</th><th>Laatste inzage</th></tr></thead><tbody>'+openP.slice(0,25).map(s=>'<tr><td>'+E(RULE[s.rule].naam)+(s.vorig?' <span class="note">uit '+E(mkLabel(s.mk))+'</span>':'')+'</td><td>'+E(empPseudo(s.gebruiker))+'</td><td class="n">'+s.score+'</td><td>'+E(s.last?fmtD(s.last):'—')+'</td></tr>').join('')+'</tbody></table>'+(openP.length>25?'<p class="note">En '+(openP.length-25)+' meer. De volledige lijst staat in de CSV-export.</p>':''):'<p>Alles is bekeken.</p>')+
   '<h2>Verantwoording</h2><p class="note">Medewerkers en patiënten staan in dit rapport als code. De code is af te leiden met de wachtwoordzin van de organisatie, niet zonder. Dit rapport is gemaakt in de browser van de gebruiker; er zijn geen gegevens naar de leverancier gestuurd. Elk oordeel is vastgelegd met wie en wanneer. De controle ondersteunt het periodiek beoordelen van logging zoals NEN 7510 en NEN 7513 vragen.</p>'+
   '<p class="note">Gemaakt met AccessGuard van Klinq.</p></body></html>';
@@ -2066,7 +2100,7 @@ function renderOverzicht(){
   const per=fmtD(stats.from)+' – '+fmtD(stats.to),mins=Math.max(1,Math.round(open.length*1.5));
   const tijd=mins<60?'ongeveer '+mins+' minuten':'ongeveer '+(Math.round(mins/30)/2).toLocaleString('nl-NL')+' uur';
   let next;
-  if(open.length)next={t:'Beoordeel '+open.length+' signa'+(open.length===1?'al':'len'),d:(hoog.length?'Begin met de '+hoog.length+' met hoog risico. ':'')+'Schatting: '+tijd+', uitgaande van anderhalve minuut per signaal.',b:'Begin met beoordelen',go:'sig-open'};
+  if(open.length)next={t:'Beoordeel '+open.length+' signa'+(open.length===1?'al':'len'),d:(hoog.length?'Begin met de '+hoog.length+' met hoog risico. ':'')+'Schatting: '+tijd+', uitgaande van anderhalve minuut per signaal.'+(()=>{const gs=groepen(),n=gs.reduce((a,g)=>a+g.n,0);return n?' '+n+' daarvan vallen in '+gs.length+' groep'+(gs.length===1?'':'en')+' die je met één motivatie als In orde kunt afhandelen, als één reden ze verklaart.':''})(),b:'Begin met beoordelen',go:'sig-open'};
   else if(fol.length)next={t:'Rond '+fol.length+' signa'+(fol.length===1?'al':'len')+' af',d:'Deze zijn niet in orde of nog uit te zoeken. Leg vast wat er is gedaan.',b:'Naar afhandelen',go:'sig-vervolg'};
   else if(!rap)next={t:'Maak het rapport',d:'Alles is beoordeeld en afgehandeld. Download het rapport voor bestuur en FG.',b:'Naar het rapport',go:'rapport'};
   else next={t:'Klaar voor deze periode',d:'Volgende maand lees je de nieuwe bestanden in. Open signalen gaan vanzelf mee.',b:'Bestanden inlezen',go:'assistent'};
@@ -2088,7 +2122,7 @@ function renderOverzicht(){
     '<div class="card"><div class="head"><h3>Welke maanden zijn gecontroleerd?</h3></div><div class="mgrid">'+ms.map(mk=>{const ok=!!M[mk],before=mk<first;return'<span class="mcell '+(ok?'ok':before?'pre':'miss')+'" title="'+esc(mkLabel(mk))+(ok?': gecontroleerd':before?': voor de start':': ontbreekt')+'"><b>'+['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][+mk.slice(5,7)-1]+'</b><span>'+(ok?'✓':before?'·':'ontbreekt')+'</span></span>'}).join('')+'</div><p class="small muted">'+(real?'Bijgehouden in de kluis. Een maand telt als gecontroleerd zodra de bestanden van die maand zijn ingelezen.':'Voorbeeld op basis van de voorbeeldgegevens.')+'</p></div>'+
     '<div class="tiles">'+'<div class="tile"><b>'+nf(stats.inzages||0)+'</b><span>inzages, allemaal gecontroleerd</span></div><div class="tile hoog"><b>'+hoog.length+'</b><span>hoog risico, nog te bekijken</span></div><div class="tile"><b>'+open.length+'</b><span>nog te bekijken</span></div><div class="tile"><b>'+fol.length+'</b><span>nog af te handelen</span></div></div>';
 }
-function ovGo(g){if(g.startsWith('sig-')){filter={'sig-open':'open','sig-vervolg':'vervolg','sig-vorig':'vorig'}[g];soort='';zoekQ='';const zi=$('#zoekInp');if(zi)zi.value='';empFilter=null;viewMode='signaal';sortBy='score';
+function ovGo(g){if(g.startsWith('sig-')){filter={'sig-open':'open','sig-vervolg':'vervolg','sig-vorig':'vorig'}[g];soort='';zoekQ='';const zi=$('#zoekInp');if(zi)zi.value='';empFilter=null;grpFilter=null;viewMode='signaal';sortBy='score';
   const v=signals.filter(matchF).sort((a,b)=>b.score-a.score);openId=g==='sig-open'&&v[0]?v[0].id:null;location.hash='signalen';show();renderChips();renderTable();if(openId){const r=document.querySelector('tr.sig[data-id="'+openId+'"]');r&&r.focus()}return}
   location.hash=g;show()}
 
@@ -2202,7 +2236,7 @@ async function saveVault(){
 /* ---------- Rekenen ---------- */
 const DEFAULTS={venster:30,volFactor:2.5,volMin:80,slapend:90};
 const CFG_LABEL={venster:'Dagen rond een zorgcontact',volFactor:'Factor voor opvallend veel dossiers',volMin:'Minimaal aantal dossiers per maand',slapend:'Dagen tot een account lang niet gebruikt is'};
-let viewMode='signaal',empFilter=null,needNote=null,myId=null,userCap=null,profileNames={},lastCfgSig=null,sourceBreed=['SEH','RAD','APO'];
+let viewMode='signaal',empFilter=null,grpFilter=null,grpOpen=false,lastBulk=null,needNote=null,myId=null,userCap=null,profileNames={},lastCfgSig=null,sourceBreed=['SEH','RAD','APO'];
 let activeSource={type:'demo',naam:'Demodata',door:null,doorId:null,at:null,recept:null};
 const OORDEEL={terecht:'In orde',onterecht:'Niet in orde',onderzoek:'Nog uitzoeken'};const SEVL={hoog:'hoog',midden:'middel',laag:'laag'};
 function cfgSummary(){return{venster:cfg.venster,volFactor:cfg.volFactor,volMin:cfg.volMin,slapend:cfg.slapend,breed:cfg.breed.slice().sort(),uit:RULES.filter(r=>!cfg.rules[r.id]).map(r=>r.id)}}
@@ -2221,7 +2255,7 @@ function cfgDiff(a,b){
   return out.join('; ');
 }
 async function loadDemo(days){
-  setBusy('Demodata maken…');cfg.breed=['SEH','RAD','APO'];sourceBreed=cfg.breed.slice();empFilter=null;
+  setBusy('Demodata maken…');cfg.breed=['SEH','RAD','APO'];sourceBreed=cfg.breed.slice();empFilter=null;grpFilter=null;
   try{const r=await call('demo',{days});meta=r.meta;files={};
     activeSource={type:'demo',naam:'Voorbeeldgegevens, '+(days>60?'12 maanden':'30 dagen'),door:null,doorId:null,at:null,recept:null};
     $('#dataNote').textContent='Voorbeeldgegevens: '+(days>60?'12 maanden':'30 dagen')+', '+nf(meta.inzages.rows)+' inzages. Eigen bestanden lees je in via Bestanden inlezen.';
@@ -2271,7 +2305,7 @@ const reviewed=s=>!!(reviews[s.id]&&reviews[s.id].v);
 /* Vastlegging: elk oordeel, elke toelichting en elke stap in de afhandeling krijgt wie en wanneer. Typen in een tekstveld telt als één wijziging per tien minuten. */
 function hist(r,a,w){const h=(r.h||[]).slice(-39),by=myId||'lokaal',at=Date.now(),last=h[h.length-1];
   if(last&&last.a===a&&last.by===by&&(a==='toelichting'||a==='maatregel')&&at-last.at<6e5){h[h.length-1]={a,w,by,at}}else h.push({a,w,by,at});return h}
-const HIST_A={oordeel:'Oordeel',toelichting:'Toelichting aangepast',afhandeling:'Afhandeling',maatregel:'Maatregel aangepast',bulk:'Oordeel voor alle signalen van deze medewerker'};
+const HIST_A={groep:'Oordeel in groep',oordeel:'Oordeel',toelichting:'Toelichting aangepast',afhandeling:'Afhandeling',maatregel:'Maatregel aangepast',bulk:'Oordeel voor alle signalen van deze medewerker'};
 function histHtml(rv){const h=(rv&&rv.h)||[];if(!h.length)return'';return'<div><h3>Vastlegging</h3><ul class="small" style="margin-top:6px">'+h.slice().reverse().slice(0,10).map(x=>'<li>'+fmtShort(x.at)+' · '+esc(reviewerName(x.by))+' · '+esc(HIST_A[x.a]||x.a)+(x.w&&x.a!=='toelichting'&&x.a!=='maatregel'?': '+esc(x.w):'')+'</li>').join('')+(h.length>10?'<li class="muted">en '+(h.length-10)+' eerdere</li>':'')+'</ul></div>'}
 const histTxt=rv=>((rv&&rv.h)||[]).map(x=>fmtShort(x.at)+' '+reviewerName(x.by)+': '+(HIST_A[x.a]||x.a)+(x.w&&x.a!=='toelichting'&&x.a!=='maatregel'?' '+x.w:'')).join(' | ');
 const needsFollow=s=>{const r=reviews[s.id];return!!(r&&(r.v==='onterecht'||r.v==='onderzoek')&&!(r.f&&r.f.af))};
@@ -2298,6 +2332,7 @@ function renderChips(){
     .concat(nVorig?[['vorig','Uit eerdere maanden',nVorig]]:[]).concat(nUitz?[['uitz','Uitgezonderd',nUitz]]:[]);
   let h=items.map(([k,l,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+esc(l)+'<em>'+n+'</em></button>').join('');
   if(empFilter)h='<button class="chip" type="button" data-clear-emp="1" aria-pressed="true">Medewerker '+esc(showNames?(signals.find(x=>x.gebruiker===empFilter)||{}).naam||empFilter:empPseudo(empFilter))+' ×</button>'+h;
+  if(grpFilter)h='<button class="chip" type="button" data-clear-grp="1" aria-pressed="true">Groep: '+esc(RULE[grpFilter.rule].naam)+' · '+esc(AFD[grpFilter.afd]||grpFilter.afd||'onbekende afdeling')+' ×</button>'+h;
   $('#chips').innerHTML=h;
   const ss=$('#soortSel');if(ss){const tr=signals.filter(x=>!x.uitz&&RULE[x.rule].cat==='Toegangsrechten').length;
     ss.innerHTML='<option value="">Alle soorten</option>'+(tr?'<option value="Toegangsrechten">Alle toegangsrechten ('+tr+')</option>':'')+RULES.filter(r=>cnt[r.id]).map(r=>'<option value="'+r.id+'">'+esc(r.naam)+' ('+cnt[r.id]+')</option>').join('');ss.value=soort}
@@ -2308,7 +2343,7 @@ let zoekQ='';
 function zoekHit(s){if(!zoekQ)return true;const q=zoekQ.toLowerCase(),hay=[RULE[s.rule].naam,s.rule,empPseudo(s.gebruiker),s.patient?(pseudo.get(s.patient)||''):'',s.functie,AFD[s.afdeling]||s.afdeling,s.detail].concat(showNames?[s.naam,s.gebruiker,s.patient,s.achternaam]:[]).join(' ').toLowerCase();return q.split(/\s+/).every(w=>hay.includes(w.replace(/^[mp]·?/,x=>x)))}
 function matchF(s){if(!STATUSF.includes(filter)){soort=filter;filter='alle'}if(!zoekHit(s)||!soortHit(s))return false;if(filter==='uitz')return!!s.uitz;if(s.uitz)return false;return filter==='alle'||(filter==='open'?!reviewed(s):filter==='vervolg'?needsFollow(s):filter==='hoog'?s.sev==='hoog':filter==='vorig'?!!s.vorig:true)}
 function visible(){
-  const v=signals.filter(s=>(!empFilter||s.gebruiker===empFilter)&&(matchF(s)||(s.id===openId&&!s.uitz)));
+  const v=signals.filter(s=>(!empFilter||s.gebruiker===empFilter)&&(!grpFilter||(s.rule===grpFilter.rule&&(s.afdeling||'')===grpFilter.afd))&&(matchF(s)||(s.id===openId&&!s.uitz)));
   return sortBy==='datum'?v.slice().sort((a,b)=>(b.last||0)-(a.last||0)):v;
 }
 const SIG_HEAD='<tr><th>Risico</th><th>Wat valt op</th><th>Laatste inzage</th><th>Medewerker</th><th>Patiënt</th><th>Details</th><th>Oordeel</th></tr>';
@@ -2352,11 +2387,31 @@ function renderEmpTable(){
     '<td data-l="Wat valt op">'+[...e.rules].map(r=>'<span class="fac">'+esc(RULE[r].naam)+'</span>').join('')+'</td>'+
     '<td data-l="Nog bekijken">'+(e.open?'<b>'+e.open+'</b> nog bekijken':'<span class="muted">alles bekeken</span>')+'</td></tr>').join('');
 }
+/* Groepsafhandeling. Eén motivatie voor vergelijkbare signalen mag alleen als "In orde" en nooit voor hoog risico of gevoelige soorten:
+   die raken één persoon of één dossier en vragen een eigen afweging (AVG art. 5 lid 2 verantwoording, geest van art. 22). */
+const GROEP_NOOIT=new Set(['R2','R3','R4','R7']),GROEP_MIN=3;
+function groepOk(s){return!s.uitz&&!reviewed(s)&&s.sev!=='hoog'&&!GROEP_NOOIT.has(s.rule)&&!(s.factors||[]).some(f=>/fgeschermd/i.test(f))}
+function groepen(){const m=new Map();signals.forEach(s=>{if(!groepOk(s)||!zoekHit(s)||!soortHit(s))return;const k=s.rule+'|'+(s.afdeling||'');let g=m.get(k);if(!g){g={rule:s.rule,afd:s.afdeling||'',n:0,emp:new Set()};m.set(k,g)}g.n++;g.emp.add(s.gebruiker)});
+  return[...m.values()].filter(g=>g.n>=GROEP_MIN).sort((a,b)=>b.n-a.n)}
+function afdNaam(a){return AFD[a]||a||'onbekende afdeling'}
+function renderGroepen(){const b=document.getElementById('groepBox');if(!b)return;
+  if(busy||!can('oordeel')||empFilter||grpFilter||viewMode!=='signaal'){b.innerHTML='';return}
+  const gs=groepen();if(!gs.length){b.innerHTML='';return}
+  const tot=gs.reduce((a,g)=>a+g.n,0);
+  b.innerHTML='<details class="groepen"'+(grpOpen?' open':'')+'><summary><b>Sneller werken</b> · '+tot+' signalen vallen in '+gs.length+' groep'+(gs.length===1?'':'en')+' van dezelfde soort en afdeling</summary>'+
+    '<p class="small">Verklaart één reden een hele groep, bijvoorbeeld een afdeling die volgens afspraak meekijkt? Open de groep, kijk de signalen door en leg één keer <b>In orde</b> vast met een motivatie. Elk signaal krijgt een eigen regel in de vastlegging. Hoog risico, eigen dossier, collega, familie, afgeschermde dossiers en inzage na uit dienst staan nooit in een groep: die beoordeel je altijd los.</p>'+
+    '<ul class="grplist">'+gs.slice(0,8).map(g=>'<li><span><b>'+esc(RULE[g.rule].naam)+'</b> · '+esc(afdNaam(g.afd))+'<span class="muted small"> · '+g.n+' signalen, '+g.emp.size+' medewerker'+(g.emp.size===1?'':'s')+'</span></span><button class="btn" type="button" data-grp="'+esc(g.rule+'|'+g.afd)+'">Open groep</button></li>').join('')+'</ul></details>'}
+function bulkList(v){const vis=visible().filter(s=>!s.uitz&&!reviewed(s));return grpFilter||v==='terecht'?vis.filter(groepOk):vis}
 function renderBulk(){
-  const bar=$('#bulkBar');
-  if(!empFilter||!can('oordeel')){bar.hidden=true;return}
-  const open=visible().filter(s=>!reviewed(s)).length;
-  bar.hidden=false;$('#bulkCount').textContent=open?open+' signalen van deze medewerker nog niet bekeken':'Alle signalen van deze medewerker zijn bekeken';$('#bulkApply').disabled=!open;
+  const bar=$('#bulkBar');renderGroepen();
+  if((!empFilter&&!grpFilter)||!can('oordeel')){bar.hidden=true;return}
+  const sel=$('#bulkV');[...sel.options].forEach(o=>{o.disabled=!!grpFilter&&o.value!=='terecht'});if(grpFilter)sel.value='terecht';
+  const v=sel.value,all=visible().filter(s=>!s.uitz&&!reviewed(s)),list=bulkList(v),apart=all.length-list.length;
+  const wie=grpFilter?'in deze groep':'van deze medewerker';
+  let t=list.length?'<b>'+list.length+' signa'+(list.length===1?'al':'len')+' '+wie+'</b> nog niet bekeken. ':apart?'<b>Hier valt niets in één keer als In orde af te handelen.</b>':'<b>Alle signalen '+wie+' zijn bekeken.</b> ';
+  if(list.length)t+=grpFilter?'Kijk ze hieronder door. Verklaart één reden ze allemaal, leg dan in één keer In orde vast. Twijfel je bij één signaal, beoordeel dat eerst los.':'Geef ze in één keer hetzelfde oordeel, bijvoorbeeld bij een testaccount of één situatie die alles verklaart.';
+  if(apart>0)t+=' '+apart+' met hoog risico of een gevoelige soort beoordeel je los.';
+  $('#bulkCount').innerHTML=t;bar.hidden=false;$('#bulkApply').disabled=!list.length;$('#bulkApply').textContent=list.length?'Leg vast voor '+list.length:'Toepassen';
 }
 function followHtml(s){
   const r=reviews[s.id]||{},f=r.f||{};if(!(r.v==='onterecht'||r.v==='onderzoek'))return'';
@@ -2394,7 +2449,7 @@ function detailHtml(s){
   return act+'<div class="dgrid">'+ctx.join('')+'</div>'+(more.length?'<div class="dgrid" style="margin-top:10px">'+more.join('')+'</div>':'');
 }
 function commitOordeel(id,v){const prev=reviews[id]||{};delete pendingV[id];needNote=null;
-  reviews[id]=Object.assign({},prev,{v,by:myId||'lokaal',at:Date.now(),h:hist(prev,'oordeel',v?OORDEEL[v]:'terug naar nog bekijken')});if(!v){delete reviews[id].by;delete reviews[id].at}
+  reviews[id]=Object.assign({},prev,{v,by:myId||'lokaal',at:Date.now(),h:hist(prev,'oordeel',v?OORDEEL[v]:'terug naar nog bekijken')});delete reviews[id].g;if(!v){delete reviews[id].by;delete reviews[id].at}
   const sg=signals.find(x=>x.id===id);log('Oordeel vastgelegd',(sg?sg.rule+' · '+empPseudo(sg.gebruiker)+' · ':'')+(OORDEEL[v]||'teruggezet naar te beoordelen'));scheduleSave()}
 function setOordeel(id,v){if(!can('oordeel'))return;
   if((v==='onterecht'||v==='onderzoek')&&!noteOk(id)){pendingV[id]=v;needNote=id;openId=id;renderTable();const ta=document.getElementById('n-'+id);ta&&ta.focus();return false}
@@ -2478,7 +2533,7 @@ function reportText(){
 function signalsCsv(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const fl=r=>{const f=(r&&r.f)||{};return[f.fg?'ja':'',f.lg?'ja':'',f.dl||'',f.mt||'',f.af?'ja':'']};
-  return['controle;naam;score;ernst;factoren;medewerker_pseudoniem;patient_pseudoniem;eerste;laatste;aantal;bevinding;oordeel;toelichting;beoordelaar;beoordeeld_op;gemeld_fg;besproken_lg;datalek;maatregel;afgesloten;vastlegging'].concat(signals.map(s=>{const r=reviews[s.id]||{};return[s.rule,RULE[s.rule].naam,s.score,s.sev,s.factors.join(', '),empPseudo(s.gebruiker),s.patient?pseudo.get(s.patient)||'':'',s.first?fmtDT(s.first):'',s.last?fmtDT(s.last):'',s.count,s.detail,r.v?OORDEEL[r.v]:'open',r.n||'',r.v?reviewerName(r.by):'',r.at?fmtShort(r.at):''].concat(fl(r)).concat([histTxt(r)]).map(q).join(';')})).join('\n');
+  return['controle;naam;score;ernst;factoren;medewerker_pseudoniem;patient_pseudoniem;eerste;laatste;aantal;bevinding;oordeel;toelichting;beoordelaar;beoordeeld_op;gemeld_fg;besproken_lg;datalek;maatregel;afgesloten;beoordeling;vastlegging'].concat(signals.map(s=>{const r=reviews[s.id]||{};return[s.rule,RULE[s.rule].naam,s.score,s.sev,s.factors.join(', '),empPseudo(s.gebruiker),s.patient?pseudo.get(s.patient)||'':'',s.first?fmtDT(s.first):'',s.last?fmtDT(s.last):'',s.count,s.detail,r.v?OORDEEL[r.v]:'open',r.n||'',r.v?reviewerName(r.by):'',r.at?fmtShort(r.at):''].concat(fl(r)).concat([r.v?(r.g?'in groep ('+r.g.n+')':'per signaal'):'',histTxt(r)]).map(q).join(';')})).join('\n');
 }
 function renderHeat(){
   if(!heat){$('#heatBox').innerHTML='';return}
@@ -2695,7 +2750,7 @@ async function libOnly(){
 async function approveRecipe(rc,door){
   try{const r=await call('approve',{recept:rc,door});meta=r.meta;files={};
     if(r.lib){recepten=recepten.filter(x=>x.naam!==r.lib.naam).concat([Object.assign({},r.lib,{at:Date.now(),door})]).slice(-20);scheduleSave()}
-    cfg.breed=(rc.breed_afdelingen||[]).slice();sourceBreed=cfg.breed.slice();empFilter=null;
+    cfg.breed=(rc.breed_afdelingen||[]).slice();sourceBreed=cfg.breed.slice();empFilter=null;grpFilter=null;
     activeSource={type:'recept',naam:rc.naam||'Recept',door,doorId:myId||null,at:Date.now(),recept:rc};
     log('Koppeling goedgekeurd',(rc.naam||'Koppeling')+' door '+door);
     feedItem('ok','Goedgekeurd en in gebruik','De koppeling "'+(rc.naam||'')+'" is bewaard. Een volgende bron met dezelfde opbouw wordt vanzelf gekoppeld.');
@@ -2866,7 +2921,7 @@ function renderOnboarding(){
   const s=OB_STEPS[ob.step];let body='';
   if(s.id==='org'){
     body='<p>Welkom, '+esc(session.name)+'. In vijf korte stappen is AccessGuard klaar voor gebruik.</p>'+
-      '<label class="small" for="oName">Naam van de organisatie</label><input class="inp" id="oName" value="'+esc(org.name)+'" placeholder="Bijvoorbeeld: Zorggroep Noord">'+
+      '<label class="small" for="oName">Naam van de organisatie</label><input class="inp" id="oName" value="'+esc(org.name)+'" placeholder="Bijvoorbeeld: Zorggroep Noord">'+sectorKeuze('obSector')+
       '<p class="small muted">Collega\'s met een e-mailadres op '+esc(org.domain)+' kun je later toevoegen onder Team. Iedereen heeft dezelfde rechten.</p>';
   }else if(s.id==='it'){
     body='<p>Wil je inloggen met je werkaccount? Dan moet de IT-beheerder dat eenmalig aanzetten. Wij maken de mail met instructies voor je klaar.</p>'+itPanel(true);
@@ -2903,7 +2958,7 @@ function renderOnboarding(){
 }
 async function obNext(){
   const s=OB_STEPS[ob.step];gate.err='';
-  if(s.id==='org'){const n=$('#oName').value.trim();if(n.length<2){gate.err='Vul de naam van de organisatie in.';return renderGate()}org.name=n}
+  if(s.id==='org'){const n=$('#oName').value.trim();if(n.length<2){gate.err='Vul de naam van de organisatie in.';return renderGate()}org.name=n;const sk=document.querySelector('input[name=obSector]:checked');if(sk)zetSector(sk.value)}
   if(s.id==='it'){const it=org.it;
     if(it.mode==='it'&&it.status!=='verstuurd'&&it.status!=='klaar'){gate.err='Verstuur eerst de mail aan de IT-beheerder. Of kies dat je het zelf regelt.';return renderGate()}
     if(it.mode==='zelf'&&it.status!=='klaar'){gate.err='Klik op "Ik heb het ingesteld" als het klaar is. Of laat het de IT-beheerder doen.';return renderGate()}}
@@ -2914,7 +2969,7 @@ async function obNext(){
 
 /* ---------- Na inloggen ---------- */
 async function enterApp(to){
-  gate.err='';$('#gate').hidden=true;applyRole();
+  gate.err='';$('#gate').hidden=true;applyRole();sectorPass();
   if(org.id==='demo'){$('#keyInput').value=DEMO_KEY;await setKey(DEMO_KEY);pendingKey=null}
   else if(pendingKey){$('#keyInput').value='';await setKey(pendingKey);pendingKey=null}
   if(!org||!session)return;
@@ -2940,7 +2995,7 @@ async function logout(){
   clearTimeout(vaultTimer);if(vaultDirty&&db&&aesKey&&!vaultLocked){try{await saveVault()}catch(_){}}
   try{worker.terminate()}catch(_){}Object.keys(pend).forEach(k=>delete pend[k]);startWorker();
   session=null;org=null;aesKey=null;hmacKey=null;pseudo=new Map();locked=false;clearTimeout(idleTimer);
-  meta={};files={};signals=[];stats={};heat=null;reviews={};logbook=[];openId=null;empFilter=null;dataReadyAt=null;recepten=[];archief={};maanden={};uitz=[];herstel=null;dkRaw=null;herstelWrap=null;herstelShow=null;localDirty=false;savedSig='0|2|0|0';pendingV={};ZK={mode:'patient',res:null,err:'',reden:'',note:'',q:''};
+  meta={};files={};signals=[];stats={};heat=null;reviews={};logbook=[];openId=null;empFilter=null;grpFilter=null;dataReadyAt=null;recepten=[];archief={};maanden={};uitz=[];herstel=null;dkRaw=null;herstelWrap=null;herstelShow=null;localDirty=false;savedSig='0|2|0|0';pendingV={};ZK={mode:'patient',res:null,err:'',reden:'',note:'',q:''};
   vaultCipher=null;vaultLocked=null;vaultPath=null;vaultState='connect';activeSource={type:'demo',naam:'Voorbeeldgegevens',door:null,doorId:null,at:null,recept:null};
   $('#app').hidden=true;$('#lockScreen').hidden=true;$('#userPill').hidden=true;$('#itPill').hidden=true;$('#sigBody').innerHTML='';$('#tiles').innerHTML='';
   gate={view:'login',p:null,mailCode:null,mailEmail:'',err:'',prefillName:gate.prefillName};$('#gate').hidden=false;renderGate();
@@ -2964,11 +3019,12 @@ function renderBilling(){
 }
 function renderSetup(){
   if(!org)return;normalizeOrg(org);const it=org.it;
-  const items=[['Organisatie',!!org.name,org.name||'Nog geen naam'],['Inloggen met werkaccount',it.status==='klaar'||it.status==='nvt',itStatusText(it)],['Wachtwoordzin',org.keySet,org.keySet?'Ingesteld':'Nog niet ingesteld'],['Eerste bestanden ingelezen',activeSource.type==='recept',activeSource.type==='recept'?activeSource.naam:'Nog niet'],org.plan==='proef'?['Abonnement',false,'Proefperiode tot '+fmtD(trialEnd(org))]:['Abonnement',!!org.billing.paid,org.billing.paid?'Betaald':'Nog niet betaald']];
+  const items=[['Organisatie',!!org.name,(org.name||'Nog geen naam')+' · '+SECTOREN.find(x=>x[0]===sectorNu())[1].replace(/ \(.*/,'')],['Inloggen met werkaccount',it.status==='klaar'||it.status==='nvt',itStatusText(it)],['Wachtwoordzin',org.keySet,org.keySet?'Ingesteld':'Nog niet ingesteld'],['Eerste bestanden ingelezen',activeSource.type==='recept',activeSource.type==='recept'?activeSource.naam:'Nog niet'],org.plan==='proef'?['Abonnement',false,'Proefperiode tot '+fmtD(trialEnd(org))]:['Abonnement',!!org.billing.paid,org.billing.paid?'Betaald':'Nog niet betaald']];
   const done=items.filter(x=>x[1]).length;
   $('#setupBox').innerHTML='<div class="card"><div class="head"><h3>Voortgang</h3><span class="tag">'+done+' van '+items.length+' klaar</span></div><div class="bar" style="height:6px"><i style="width:'+Math.round(100*done/items.length)+'%;background:var(--ok)"></i></div>'+
     '<ul class="checks">'+items.map(([t,ok,w])=>'<li><span class="res '+(ok?'ok':'wait')+'">'+(ok?'klaar':'open')+'</span><span><b>'+esc(t)+'</b><span class="why">'+esc(w)+'</span></span></li>').join('')+'</ul>'+
     (activeSource.type!=='recept'?'<button class="btn primary" data-goto="assistent" style="align-self:flex-start">Eerste bestanden inlezen</button>':'')+'</div>'+
+    '<div class="card"><h3>Soort organisatie</h3><p class="small">Bepaalt de woordkeus in de app en in exports: een ziekenhuis spreekt van patiënten, VVT en GGZ van cliënten. De controles zelf zijn gelijk.</p>'+sectorKeuze('setSector')+'</div>'+
     '<div class="card"><h3>Inloggen met werkaccount</h3>'+itPanel(false)+'</div>'+
     '<div class="card"><h3>Bronnen koppelen</h3>'+sourcesGuide()+'</div>';
 }
@@ -3111,7 +3167,7 @@ document.addEventListener('click',async e=>{
     catch(x){err.textContent=x.message}u.disabled=false}
 });
 $('#vaultFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)vaultImport(f);e.target.value=''});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='repOk1'){REP.ok1=t.checked;renderReportBox()}else if(t.id==='repOk2'){REP.ok2=t.checked;renderReportBox()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='setSector'){zetSector(t.value);renderSetup();return}if(t.id==='repOk1'){REP.ok1=t.checked;renderReportBox()}else if(t.id==='repOk2'){REP.ok2=t.checked;renderReportBox()}});
 
 /* ---------- Back-end (eigenaar): binnengekomen meldingen ---------- */
 let MELD={items:null,sel:null,err:null};
@@ -3415,19 +3471,29 @@ window.addEventListener('offline',()=>{if(currentView==='poc')renderPoc()});
 
 $('#soortSel').addEventListener('change',e=>{soort=e.target.value;openId=null;renderChips();renderTable()});
 $('#zoekInp').addEventListener('input',e=>{zoekQ=e.target.value.trim();openId=null;renderChips();renderTable()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-f2]');if(!b)return;filter=b.dataset.f2;soort='';empFilter=null;openId=null;renderChips();renderTable()});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.clearEmp){empFilter=null;renderChips();renderTable();return}filter=b.dataset.f;renderChips();renderTable()});
-$('#modeSig').addEventListener('click',()=>{viewMode='signaal';empFilter=null;renderChips();renderTable()});
-$('#modeEmp').addEventListener('click',()=>{viewMode='medewerker';empFilter=null;openId=null;renderChips();renderTable()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-f2]');if(!b)return;filter=b.dataset.f2;soort='';empFilter=null;grpFilter=null;openId=null;renderChips();renderTable()});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.clearEmp||b.dataset.clearGrp){empFilter=null;grpFilter=null;renderChips();renderTable();return}filter=b.dataset.f;renderChips();renderTable()});
+$('#modeSig').addEventListener('click',()=>{viewMode='signaal';empFilter=null;grpFilter=null;renderChips();renderTable()});
+$('#modeEmp').addEventListener('click',()=>{viewMode='medewerker';empFilter=null;grpFilter=null;openId=null;renderChips();renderTable()});
 $('#bulkBar').addEventListener('submit',e=>{
-  e.preventDefault();const v=$('#bulkV').value,n=$('#bulkN').value.trim();
-  if(n.length<5){$('#bulkErr').textContent='Een toelichting van minstens 5 tekens is verplicht.';return}
-  const list=visible().filter(s=>!reviewed(s));const now=Date.now();
-  list.forEach(s=>{const r0=reviews[s.id]||{};reviews[s.id]=Object.assign({},r0,{v,n,by:myId||'lokaal',at:now,h:hist(r0,'bulk',OORDEEL[v]||v)})});
-  $('#bulkErr').textContent='';$('#bulkN').value='';
-  log('Oordeel voor groep vastgelegd',list.length+' signalen · '+empPseudo(empFilter)+' · '+OORDEEL[v]);
-  renderSignals();renderReport();
+  e.preventDefault();if(!can('oordeel'))return;const v=$('#bulkV').value,n=$('#bulkN').value.trim(),er=$('#bulkErr');
+  if(grpFilter&&v!=='terecht'){er.textContent='In een groep kan alleen In orde. Beoordeel andere signalen los.';return}
+  if(n.length<10){er.textContent='Geef een motivatie van minstens 10 tekens. Die komt bij elk signaal in de vastlegging.';$('#bulkN').focus();return}
+  if(!$('#bulkChk').checked){er.textContent='Vink aan dat je de signalen hebt doorgenomen.';return}
+  const list=bulkList(v);if(!list.length)return;const now=Date.now(),k=grpFilter?'groep':'medewerker';
+  lastBulk={prev:Object.fromEntries(list.map(s=>[s.id,reviews[s.id]])),n:list.length};
+  list.forEach(s=>{const r0=reviews[s.id]||{};reviews[s.id]=Object.assign({},r0,{v,n,by:myId||'lokaal',at:now,g:{k,n:list.length},h:hist(r0,'groep',(OORDEEL[v]||v)+' · '+list.length+' signalen · '+(k==='groep'?'groep '+RULE[grpFilter.rule].naam+', '+afdNaam(grpFilter.afd):'medewerker '+empPseudo(empFilter)))})});
+  $('#bulkN').value='';$('#bulkChk').checked=false;
+  log('Oordeel voor groep vastgelegd',list.length+' signalen · '+(k==='groep'?RULE[grpFilter.rule].naam+' · '+afdNaam(grpFilter.afd):empPseudo(empFilter))+' · '+OORDEEL[v]+' · '+n);
+  scheduleSave();renderSignals();renderReport();
+  er.innerHTML='<span class="toast">Vastgelegd voor '+list.length+' signalen.</span> <button class="linkbtn small" type="button" id="bulkUndo">Ongedaan maken</button>';
 });
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-grp]');if(g){const [rule,afd]=g.dataset.grp.split('|');grpFilter={rule,afd};empFilter=null;filter='open';openId=null;$('#bulkErr').textContent='';renderChips();renderTable();const bb=$('#bulkBar');if(bb.scrollIntoView)bb.scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('#bulkN').focus({preventScroll:true}),300);return}
+  if(e.target.closest('#bulkUndo')&&lastBulk){for(const [id,r] of Object.entries(lastBulk.prev)){if(r)reviews[id]=r;else delete reviews[id]}log('Groepsoordeel ongedaan gemaakt',lastBulk.n+' signalen');lastBulk=null;$('#bulkErr').textContent='Ongedaan gemaakt.';scheduleSave();renderSignals();renderReport()}
+});
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('groepen'))grpOpen=e.target.open},true);
+$('#bulkV').addEventListener('change',renderBulk);
 $('#sortSel').addEventListener('change',e=>{sortBy=e.target.value;renderTable()});
 $('#btnNames').addEventListener('click',()=>{
   if(showNames){hideNames();log('Namen verborgen','Handmatig');return}
